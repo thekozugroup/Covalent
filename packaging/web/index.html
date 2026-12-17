@@ -132,7 +132,7 @@ SOFTWARE.
 
 
       <section id="folders-panel" role="tabpanel" aria-labelledby="folders-tab" tabindex="0" data-panel="folders">
-        <div class="panel-heading"><div><h2>Your links <span class="count" data-link-count>—</span></h2><p class="muted">Copy a folder from this server to paired devices.</p></div><div class="button-row"><button type="button" class="secondary" data-open-tab="pair">Pair device</button><button type="button" data-open-create aria-controls="create-link" aria-expanded="false">New link</button></div></div>
+        <div class="panel-heading"><div><h2>Your links <span class="count" data-link-count>—</span></h2><p class="muted">The host sends files to each recipient.</p></div><div class="button-row"><button type="button" class="secondary" data-open-tab="pair">Pair device</button><button type="button" data-open-create aria-controls="create-link" aria-expanded="false">New link</button></div></div>
 
         <details id="create-link" class="card create-link" data-create-link>
           <summary>Create a one-way link <span class="muted">Choose a folder and its first recipient</span></summary>
@@ -192,6 +192,7 @@ SOFTWARE.
           <p data-folders-status>Loading your links…</p>
           <button type="button" class="secondary" data-folders-refresh hidden>Refresh links</button>
           <p class="muted" data-folders-empty hidden>No links yet.</p>
+          <button type="button" class="quiet back-links" data-back-links hidden>← All links</button>
           <ul class="device-list folder-list" data-folders-list></ul>
           <button type="button" class="secondary" data-folders-retry-service data-folder-mutation hidden>Try folder sync again</button>
         </section>
@@ -297,6 +298,17 @@ SOFTWARE.
     </main>
     <footer><p>Your files move directly between your devices.</p><p data-server-version hidden></p></footer>
     </div>
+    <template id="link-widget">
+      <button type="button" class="link-widget">
+        <span class="widget-title"><span class="widget-name"></span><span class="open-arrow" aria-hidden="true">↗</span></span>
+        <span class="device-tree">
+          <span class="tree-group"><span class="tree-role">Host</span><span class="tree-host"></span></span>
+          <span class="tree-group"><span class="tree-role">Recipients</span><span class="tree-branches"></span></span>
+        </span>
+        <span class="widget-meta"><span class="widget-state"></span><span class="widget-cadence"></span></span>
+      </button>
+    </template>
+
     <!-- shadcn:link-settings:start -->
     <template id="link-settings-card"><section data-slot="card" class="shared-settings-card " hidden=""><div data-slot="card-header"><h4 data-slot="card-title">Link settings</h4><p data-slot="card-description">Timing and deletion choices apply to every recipient.</p></div><div data-slot="card-content"></div></section></template>
     <!-- shadcn:link-settings:end -->

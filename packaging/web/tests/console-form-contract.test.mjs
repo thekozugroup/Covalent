@@ -460,7 +460,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
     folderSync: { statusSummary: () => ({ kind: "ready", text: "Ready" }), groupShares: (shares) => [shares], shareRecipients: require("../folder-sync-flow.js").shareRecipients, shareView: () => ({ kind: "ready", text: "Ready" }) },
     folderController: { pendingLinkSettings: () => null, pendingRun: () => null },
     runFailures: new Map(),
-    renderFolderPeers() {}, renderPairedDevices() {}, renderFolderError: assert.fail,
+    renderFolderPeers() {}, renderPairedDevices() {}, updateLinkCard() {}, reconcileLinkPage() {}, renderFolderError: assert.fail,
     folderPeerName: () => "Waypoint", firstLinkMember: () => true, renderFolderActions() {},
     renderSharedFolderActions(container) {
       controlRenders += 1;
@@ -482,13 +482,13 @@ test("transfer polling updates run details while retaining settings drafts, reci
   }
   const share = { folderId: "music", offerId: "waypoint-offer", peerId: "waypoint", label: "Music", incoming: false, phase: "ready", expired: false,
     linkSettings: { confirmed: true, settings: { cadence: { mode: "scheduled", intervalMinutes: 60 }, paused: false } }, linkRun: { phase: null, generation: 0 } };
-  const status = { shares: [share], peers: [{ peerId: "waypoint", displayName: "Waypoint" }], issue: null };
+  const status = { availability: "available", shares: [share], peers: [{ peerId: "waypoint", displayName: "Waypoint" }], issue: null };
   context.renderFolderStatus(status);
-  assert.equal(list.children[0].children[0].children[1].textContent, "From this server · Every hour");
+  assert.equal(list.children[0].children[0].children[3].textContent, "This server");
   nodes.get("[data-device-name]").dataset.name = "Atmos";
   context.renderFolderStatus(status);
-  assert.equal(list.children[0].children[0].children[1].textContent, "From Atmos · Every hour");
-  const controls = list.children[0].children[2];
+  assert.equal(list.children[0].children[0].children[1].textContent, "Every hour");
+  const controls = list.children[0].children[3];
   const [settings, recipient] = controls.children;
   settings.value = "120";
   recipient.value = "atlas";
@@ -517,7 +517,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
   for (const ownName of ["Atlas", "Waypoint", undefined]) {
     nodes.get("[data-device-name]").dataset.name = ownName;
     context.renderFolderStatus(incoming);
-    const recipientName = list.children[0].children[1].children[0].children[0].children[0].textContent;
+    const recipientName = list.children[0].children[2].children[0].children[0].children[0].textContent;
     assert.equal(recipientName, ownName ?? "This server");
   }
   const roster = { revision: 1, label: "Music", source: { deviceId: "atmos", displayName: "Atmos" }, destinations: [
@@ -536,8 +536,8 @@ test("transfer polling updates run details while retaining settings drafts, reci
     context.renderFolderStatus({ ...status, shares });
     const card = list.children[0];
     assert.equal(card.children[0].children[0].textContent, "My music", "keep the locally resolved share alias");
-    assert.equal(card.children[0].children[1].textContent, "From Atmos · Every hour");
-    const rows = card.children[1].children;
+    assert.equal(card.children[0].children[3].textContent, ownId === "atmos" ? "Atmos · Here" : "Atmos");
+    const rows = card.children[2].children;
     assert.deepEqual(rows.map((row) => row.children[0].children[0].textContent), ["Waypoint", "Atlas"]);
     for (const [index, row] of rows.entries()) {
       const local = ownId === "atmos" || ownId === roster.destinations[index].deviceId;
@@ -554,6 +554,21 @@ test("transfer polling updates run details while retaining settings drafts, reci
     }
     const originalRows = [...rows];
     context.renderFolderStatus({ ...status, shares: shares.map((item) => ({ ...item, endpointRoster: { ...roster, revision: 2 } })) });
-    assert.deepEqual(card.children[1].children, originalRows, "roster polling preserves recipient controls");
+    assert.deepEqual(card.children[2].children, originalRows, "roster polling preserves recipient controls");
   }
+});
+
+test("link cards distinguish partial errors, paused links and local completion", async () => {
+  const app = await source("app.js");
+  const context = { folderDeviceId: "receiver", folderSync: { shareView: (_, item) => item } };
+  runInNewContext(/function linkState\([^]*?\n\}/.exec(app)[0], context);
+  const link = { incoming: true, linkRun: { phase: "running", destinations: [] } };
+  const state = (...kinds) => context.linkState({}, link, kinds.map((kind) => ({ kind })));
+  assert.equal(state("ready", "attention"), "1 of 2 needs attention");
+  assert.equal(state("ready", "removed"), "Removal pending");
+  assert.equal(state("waiting"), "Awaiting completion");
+  link.linkRun.destinations.push({ peerId: "receiver", result: "succeeded" });
+  assert.equal(state("ready"), "Copied here");
+  link.phase = "paused";
+  assert.equal(state("paused"), "Paused");
 });

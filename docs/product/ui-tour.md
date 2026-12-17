@@ -358,11 +358,12 @@ Start on the server that holds the original files. Each recipient chooses a loca
 | Choose a folder | Which direction will files move? | **New link** opens above existing links. Choose a recipient, name the link and check the mounted path. A preview names the source, path and recipient before sending. |
 | Set timing | When will the copy run? | Choose **Manual**, **Scheduled** or **Continuous**. Scheduled reveals the interval. Deletion and Android options stay in a separate disclosure. |
 | Accept | Why haven’t files arrived yet? | After **Send invitation**, open Links on the recipient and accept with a destination folder. For another copy of the same folder, choose **Add recipient** on the original link. |
-| Verify | Did each device finish? | Read the status beside each recipient. A finished recipient can stop its worker while another is pending. The time above the list identifies the current start, next scheduled run or last finish. |
+| Verify | Did each device finish? | Open a link card to see each recipient’s status. A finished recipient can stop its worker while another is pending. The time above the list identifies the current start, next scheduled run or last finish. |
 | Recover | What should I check first? | Expand transfer details. Check source connectivity for a pending recipient. For a saved-state error, verify the original mount before retrying. A changed filesystem identity may require an administrator to verify the files and repair the folder binding. |
 
 ### Usability checks
 
+- **Overview and details.** Follow the line from Host to Recipients. “Here” identifies this server. Larger groups show two names and the remaining count. Open the card for the full roster, timing, actions and transfer details. All links or browser Back returns focus to the card.
 - **First use.** After pairing, start a link from Devices without searching for the next tab. Cancel and reopen the form. Verify the draft survives a status refresh and the direction preview follows the selected device.
 - **Returning users.** On Links, compare two recipients with different results. Check that a successful copy stays visible while the other waits. Confirm that polling preserves expanded details, input focus and pending choices.
 - **Recovery.** Distinguish a service outage from a scheduled link at rest. Check an unanswered request, a rejected change and an expired invitation. Confirm that retrying an unconfirmed request reuses its identity.
