@@ -266,7 +266,12 @@ test("Manual and Scheduled render Run Now while Continuous only renders its stat
   const app = await source("app.js");
   const body = /function renderLinkRun\(container, status, share\) \{([\s\S]*?)\n\}\n/.exec(app)?.[1];
   assert.ok(body, "link run renderer must exist");
-  const element = () => ({ children: [], append(...items) { this.children.push(...items); }, setAttribute() {} });
+  const element = () => ({
+    children: [],
+    append(...items) { this.children.push(...items); },
+    prepend(...items) { this.children.unshift(...items); },
+    setAttribute() {},
+  });
   const render = new Function("document", "folderController", "folderActionButton", "renderFolderError",
     `return (container, status, share) => {${body}};`)(
     { createElement: element }, { pendingRun: () => null },
@@ -318,8 +323,8 @@ test("sender and receiver Settings buttons open editable shared controls and rem
       settings: { cadence: { mode: "scheduled", intervalMinutes: 60 }, deletionPolicy: { propagateSourceDeletions: false, restoreLocalDeletions: false }, androidConditions: { wifiOnly: false, chargingOnly: false }, paused: false },
     } };
     const first = element();
-    render(first, {}, share);
-    const [button, panel] = first.children;
+    const panel = render(first, {}, share);
+    const [button] = first.children;
     assert.equal(button.attributes["aria-label"], "Settings for Music");
     assert.equal(panel.hidden, true);
     button.listeners.click();
@@ -328,8 +333,7 @@ test("sender and receiver Settings buttons open editable shared controls and rem
     panel.children[0].children[0].listeners.submit({ preventDefault() {} });
     assert.deepEqual(submitted, [{ id: "shared-link", settings: share.linkSettings.settings }]);
     const refreshed = element();
-    render(refreshed, {}, share);
-    assert.equal(refreshed.children[1].hidden, false);
+    assert.equal(render(refreshed, {}, share).hidden, false);
   }
 });
 

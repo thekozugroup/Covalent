@@ -285,7 +285,11 @@ test("failure causes are read leniently and keyed on their code", () => {
 
 async function linkRunRenderer(runFailures, deviceId = self) {
   const app = await source("app.js");
-  const element = () => ({ children: [], dataset: {}, textContent: "", append(...items) { this.children.push(...items); }, setAttribute() {} });
+  const element = () => ({ children: [], dataset: {}, textContent: "",
+    append(...items) { this.children.push(...items); },
+    prepend(...items) { this.children.unshift(...items); },
+    setAttribute() {},
+  });
   const context = {
     document: { createElement: element },
     folderController: { pendingRun: () => null },

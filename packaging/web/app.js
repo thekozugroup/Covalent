@@ -1083,7 +1083,8 @@ function renderLinkRun(container, status, share) {
   button.dataset.linkRunButton = "";
   button.disabled = button.disabled || active || share.linkSettings.settings.paused
     || (saved !== null && saved.folderId !== share.folderId);
-  container.append(button, section);
+  container.prepend(button);
+  container.append(section);
 }
 
 // This server's own failure for the link's current run, if the server
@@ -1243,7 +1244,8 @@ function renderLinkSettings(container, status, share) {
   form.append(group("When this link runs", timing.cadenceLabel, timing.intervalLabel),
     group("Deleted files", sourceDeletes, localDeletes, deletionHelp), android, submit);
   details.append(form);
-  container.append(settingsButton, card);
+  container.append(settingsButton);
+  return card;
 }
 
 function renderAddDestination(container, status, share) {
@@ -1327,12 +1329,12 @@ function renderSharedFolderActions(container, status, share) {
   }
 
   if (share.linkSettings !== null && firstMember) {
-    renderLinkSettings(container, status, share);
+    const card = renderLinkSettings(container, status, share);
     if (!share.incoming && share.linkSettings.confirmed && ["ready", "paused"].includes(share.phase)) {
       renderAddDestination(container, status, share);
     }
+    container.append(card);
   }
-
 }
 
 function renderFolderActions(container, status, share, view) {
