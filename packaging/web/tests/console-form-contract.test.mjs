@@ -451,7 +451,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
   let controlRenders = 0;
   let runRenders = 0;
   const context = {
-    document, folderDeviceId: "atmos",
+    document, folderDeviceId: "atmos", expandedLinkSettings: new Set(),
     $: (selector) => { if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector); },
     folderSync: { statusSummary: () => ({ kind: "ready", text: "Ready" }), groupShares: (shares) => [shares], shareRecipients: require("../folder-sync-flow.js").shareRecipients, shareView: () => ({ kind: "ready", text: "Ready" }) },
     folderController: { pendingLinkSettings: () => null, pendingRun: () => null },
@@ -499,6 +499,16 @@ test("transfer polling updates run details while retaining settings drafts, reci
   assert.equal(document.activeElement, settings);
   assert.equal(controls.querySelector(".link-run").textContent, "running");
   assert.equal(controls.querySelector(".link-run").open, true);
+  context.expandedLinkSettings.add("retired");
+  const retired = element();
+  retired.dataset.folderId = "retired";
+  list.insertBefore(retired, null);
+  context.renderFolderStatus(status);
+  assert.equal(context.expandedLinkSettings.size, 0, "removed links release their saved expansion state");
+  const paused = { ...share, linkSettings: { ...share.linkSettings, settings: { ...share.linkSettings.settings, paused: true } },
+    linkRun: { ...share.linkRun, nextDueAtUnixMs: 5000 } };
+  context.renderFolderStatus({ ...status, shares: [paused] });
+  assert.equal(list.children[0].children[0].children[2].hidden, true, "paused links have no next run");
   const incoming = { ...status, shares: [{ ...share, incoming: true }] };
   for (const ownName of ["Atlas", "Waypoint", undefined]) {
     nodes.get("[data-device-name]").dataset.name = ownName;

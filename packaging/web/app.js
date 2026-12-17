@@ -881,7 +881,7 @@ function folderPollingEligible() {
 function syncFolderPolling(refreshNow = false) {
   const enabled = folderPollingEligible();
   folderController.setPollingEnabled(enabled);
-  if (enabled && refreshNow) void loadFolders(false);
+  if (enabled && refreshNow) pollFolders(true);
 }
 
 function renderFolderError(error) {
@@ -1038,7 +1038,7 @@ function renderLinkRun(container, status, share) {
   } else summary.textContent = "Ready. The next run starts on schedule.";
   section.append(heading, summary);
 
-  if (share.linkSettings.settings.cadence.mode === "scheduled") {
+  if (!share.linkSettings.settings.paused && share.linkSettings.settings.cadence.mode === "scheduled") {
     const schedule = document.createElement("p");
     schedule.className = "muted";
     schedule.textContent = run.nextDueAtUnixMs === null
@@ -1415,6 +1415,12 @@ function renderFolderActions(container, status, share, view) {
 }
 
 function renderFolderPeers(status) {
+  const paired = status.peers.length > 0;
+  const available = status.availability === "available";
+  $("[data-create-guidance]").hidden = paired || !available;
+  $("[data-create-from-devices]").hidden = !paired || !available;
+  $("[data-open-create]").hidden = !paired || !available;
+  $("#folders-panel [data-open-tab=pair]").classList.toggle("secondary", paired || !available);
   const select = $("[data-folder-peer]");
   const previous = select.value;
   const labels = status.peers.map((peer) => [peer.peerId, peer.displayName]);
@@ -1423,7 +1429,7 @@ function renderFolderPeers(status) {
     ? "No paired devices yet"
     : "Choose a paired device";
   if (select.options[0]?.textContent === placeholderText && JSON.stringify(labels) === JSON.stringify(rendered)) {
-    select.disabled = status.peers.length === 0;
+    select.disabled = !paired || !available;
     return;
   }
   select.replaceChildren();
@@ -1439,7 +1445,8 @@ function renderFolderPeers(status) {
     select.append(option);
   }
   select.value = status.peers.some((peer) => peer.peerId === previous) ? previous : "";
-  select.disabled = status.peers.length === 0;
+  select.disabled = !paired || !available;
+  updateOfferPreview();
 }
 
 function pairedDeviceItem(peer) {
@@ -1564,7 +1571,9 @@ function renderPairedDevices(status) {
   }
   const empty = $("[data-paired-devices-empty]");
   empty.hidden = status.peers.length > 0;
-  if (status.peers.length === 0) empty.textContent = "No paired devices yet. Pair a device above, then add it to a link.";
+  if (status.peers.length === 0) empty.textContent = status.availability === "available"
+    ? "No paired devices yet. Pair a device above, then add it to a link."
+    : "Paired devices are unavailable while folder sync is offline.";
 }
 
 function renderFolderStatus(status) {
@@ -1579,19 +1588,23 @@ function renderFolderStatus(status) {
   renderFolderPeers(status);
   renderPairedDevices(status);
   $("[data-peer-count]").textContent = String(status.peers.length);
-  $("[data-create-guidance]").hidden = status.peers.length > 0;
 
   const retry = $("[data-folders-retry-service]");
   retry.hidden = !(status.lifecycle === "needsAttention" || status.issue !== null);
   const list = $("[data-folders-list]");
   const visibleShares = status.shares.filter((share) => share.phase !== "removed" || share.remoteRemovalPending);
-  $("[data-link-count]").textContent = String(new Set(visibleShares.map((share) => share.folderId)).size);
+  const visibleIds = new Set(visibleShares.map((share) => share.folderId));
+  $("[data-link-count]").textContent = String(visibleIds.size);
   let savedSettings = null;
   try { savedSettings = folderController.pendingLinkSettings(); }
   catch (error) { renderFolderError(error); }
   const groups = folderSync.groupShares(visibleShares);
   const retained = new Map(Array.from(list.children).map((item) => [item.dataset.folderId, item]));
-  for (const [id, item] of retained) if (!groups.some((group) => group[0].folderId === id)) item.remove();
+  for (const [id, item] of retained) {
+    if (visibleIds.has(id)) continue;
+    expandedLinkSettings.delete(id);
+    item.remove();
+  }
   for (const [index, members] of groups.entries()) {
     const share = members.find((member) => member.phase !== "removed") ?? members[0];
     let item = retained.get(share.folderId);
@@ -1603,7 +1616,9 @@ function renderFolderStatus(status) {
       const name = document.createElement("h3");
       const description = document.createElement("p");
       description.className = "muted";
-      heading.append(name, description);
+      const time = document.createElement("p");
+      time.className = "run-time";
+      heading.append(name, description, time);
       const recipients = document.createElement("ul");
       recipients.className = "recipient-list";
       recipients.setAttribute("aria-label", "Recipients");
@@ -1620,6 +1635,15 @@ function renderFolderStatus(status) {
     const sourceName = share.endpointRoster?.source.displayName
       ?? (share.incoming ? folderPeerName(status, share.peerId) : ownDeviceName || "this server");
     heading.children[1].textContent = `From ${sourceName} · ${timing}${share.linkSettings?.settings.paused ? " · Paused" : ""}`;
+    const run = share.linkRun;
+    const active = run?.phase === "running" || run?.phase === "preparing";
+    const nextDue = share.linkSettings?.settings.paused ? null : run?.nextDueAtUnixMs;
+    const time = active ? run.startedAtUnixMs : nextDue ?? run?.endedAtUnixMs;
+    const label = active ? "Started" : nextDue ? "Next run" : "Last run ended";
+    heading.children[2].hidden = !time;
+    heading.children[2].textContent = time ? label + " " + new Date(time).toLocaleString(undefined, {
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    }) : "";
     const recipientRows = folderSync.shareRecipients(status, members, folderDeviceId, ownDeviceName);
     const retainedRecipients = new Map(Array.from(recipients.children).map((row) => [row.dataset.recipientKey, row]));
     for (const [id, row] of retainedRecipients) if (!recipientRows.some((recipient) => recipient.key === id)) row.remove();
@@ -1687,7 +1711,7 @@ function renderPendingFolderOffer() {
   form.querySelector("[data-folder-offer-submit]").disabled = pending !== null
     || folderController.isMutationLocked()
     || folderDeviceId === null
-    || (folderController.current()?.peers.length ?? 0) === 0;
+    || $("[data-folder-peer]").disabled;
   if (pending === null) return;
   const peerName = folderController.current()
     ? folderPeerName(folderController.current(), pending.peerId)
@@ -1788,9 +1812,17 @@ async function initializeFolderSync() {
 }
 
 function clearFolderSyncAccess() {
+  folderRefreshQueued = false;
+  expandedLinkSettings.clear();
   $("[data-link-count]").textContent = "—";
   $("[data-peer-count]").textContent = "—";
   folderDeviceId = null;
+  $("[data-create-from-devices]").hidden = true;
+  $("[data-open-create]").hidden = false;
+  $("#folders-panel [data-open-tab=pair]").classList.add("secondary");
+  $("[data-offer-preview]").hidden = true;
+  $("[data-offer-preview]").textContent = "";
+  $("[data-create-link]").open = false;
   runFailures = new Map();
   runFailuresAvailable = true;
   folderController.setAccess({ deviceId: null, unlocked: false });
@@ -1871,6 +1903,7 @@ function startNetworkPolling() {
 // one before it, so the page would never update at all.
 let networkPairingsRefreshing = false;
 let foldersRefreshing = false;
+let folderRefreshQueued = false;
 
 function pollNetworkPairings() {
   if (networkPairingsRefreshing) return;
@@ -1880,10 +1913,19 @@ function pollNetworkPairings() {
   refreshNetworkPairings().catch(() => {}).finally(() => { networkPairingsRefreshing = false; });
 }
 
-function pollFolders() {
-  if (foldersRefreshing) return;
+function pollFolders(refreshAfterPending = false) {
+  if (foldersRefreshing) {
+    // Returning to a visible tab invalidates the previous request. Coalesce tab changes.
+    if (refreshAfterPending) folderRefreshQueued = true;
+    return;
+  }
   foldersRefreshing = true;
-  loadFolders(false).finally(() => { foldersRefreshing = false; });
+  loadFolders(false).finally(() => {
+    foldersRefreshing = false;
+    if (!folderRefreshQueued) return;
+    folderRefreshQueued = false;
+    if (folderPollingEligible()) pollFolders();
+  });
 }
 
 function renderNetworkPairing(item) {
@@ -2129,6 +2171,7 @@ $("[data-folder-offer-form]").addEventListener("submit", (event) => {
     form.reset();
     form.elements.selectedRoot.value = "/sync";
     syncOfferScheduleInput();
+    updateOfferPreview();
     $("[data-create-link]").open = false;
     $("[data-open-create]").focus();
   }, "Invitation sent. Open Covalent on that device to accept it and choose its destination folder.");
@@ -2192,19 +2235,46 @@ document.querySelectorAll("[data-open-tab]").forEach((button) => {
     tab.focus();
   });
 });
+function updateOfferPreview() {
+  const form = $("[data-folder-offer-form]");
+  const preview = $("[data-offer-preview]");
+  const path = form.elements.selectedRoot.value.trim();
+  const peer = form.elements.peerId;
+  preview.hidden = !peer.value || !path;
+  if (preview.hidden) {
+    preview.textContent = "";
+    return;
+  }
+  const source = $("[data-device-name]").dataset.name || "this server";
+  preview.textContent = "Copy " + path + " from " + source + " to " + peer.selectedOptions[0].textContent + ".";
+}
+
+$("[data-folder-offer-form]").addEventListener("input", updateOfferPreview);
+$("[data-create-link]").addEventListener("toggle", (event) => {
+  $("[data-open-create]").setAttribute("aria-expanded", String(event.currentTarget.open));
+});
+$("[data-create-from-devices]").addEventListener("click", () => {
+  $("[data-tab=folders]").click();
+  $("[data-open-create]").click();
+});
 $("[data-open-create]").addEventListener("click", () => {
   if (!requireUnlocked()) return;
   $("[data-create-link]").open = true;
   const form = $("[data-folder-offer-form]");
-  (form.elements.peerId.disabled ? form.elements.label : form.elements.peerId).focus();
+  updateOfferPreview();
+  $("[data-create-link]").scrollIntoView({ block: "start" });
+  (form.elements.peerId.disabled ? form.elements.label : form.elements.peerId).focus({ preventScroll: true });
 });
 $("[data-close-create]").addEventListener("click", () => {
   $("[data-create-link]").open = false;
-  $("[data-open-create]").focus();
+  const trigger = $("[data-open-create]");
+  (trigger.hidden ? $("#folders-panel [data-open-tab=pair]") : trigger).focus();
 });
 document.querySelectorAll("[data-tab]").forEach((tab) => {
   tab.addEventListener("click", () => queueMicrotask(() => syncFolderPolling(true)));
-  tab.addEventListener("keydown", () => queueMicrotask(() => syncFolderPolling(true)));
+  tab.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented) queueMicrotask(() => syncFolderPolling(true));
+  });
 });
 document.addEventListener("visibilitychange", () => syncFolderPolling(true));
 setInterval(() => {
@@ -2322,10 +2392,11 @@ $("[data-sidebar-toggle]").addEventListener("click", () => {
   setSidebarExpanded($("#console-sidebar").dataset.state !== "expanded");
 });
 const compactSidebar = globalThis.matchMedia("(max-width:700px)");
-if (compactSidebar.matches) setSidebarExpanded(false);
-compactSidebar.addEventListener("change", (event) => {
-  if (event.matches) setSidebarExpanded(false);
-});
+function syncNavigation() {
+  $("#console-sidebar [role=tablist]").setAttribute("aria-orientation", compactSidebar.matches ? "horizontal" : "vertical");
+}
+syncNavigation();
+compactSidebar.addEventListener("change", syncNavigation);
 
 void tryTrustedAccess();
 loadStatus();

@@ -383,10 +383,11 @@ test("background refreshes never overlap themselves and slow actions cannot be s
   const calls = [];
   const settleLater = [];
   const pending = () => new Promise((resolve) => { settleLater.push(resolve); });
-  const { pollFolders, pollNetworkPairings } = new Function("loadFolders", "refreshNetworkPairings",
+  const { pollFolders, pollNetworkPairings } = new Function("loadFolders", "refreshNetworkPairings", "folderPollingEligible",
     `${poll}\nreturn { pollFolders, pollNetworkPairings };`)(
     () => { calls.push("links"); return pending(); },
     () => { calls.push("pairings"); return pending(); },
+    () => true,
   );
   pollFolders();
   pollFolders();
@@ -400,6 +401,13 @@ test("background refreshes never overlap themselves and slow actions cannot be s
   assert.deepEqual(calls, ["links", "pairings", "links", "pairings"]);
 
   assert.match(app, /setInterval\(\(\) => \{\s*if \(folderPollingEligible\(\)\) \{\s*pollFolders\(\);\s*if \(networkPoll === null\) pollNetworkPairings\(\);/);
+  pollFolders(true);
+  pollFolders(true);
+  assert.equal(calls.length, 4);
+  settleLater.splice(0).forEach((resolve) => resolve());
+  await settle();
+  assert.deepEqual(calls.slice(4), ["links"], "returning to Links queues one fresh read");
+  assert.match(app, /if \(enabled && refreshNow\) pollFolders\(true\);/);
   assert.match(app, /networkPoll = setInterval\(pollNetworkPairings, 3000\);/);
   const unlock = between(app, '$("[data-token-form]").addEventListener("submit"', "\n});");
   assert.match(unlock, /if \(submit\.disabled\) return;[\s\S]*submit\.disabled = true;[\s\S]*finally \{\s*submit\.disabled = false;/);

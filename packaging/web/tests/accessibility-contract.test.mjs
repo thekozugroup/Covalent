@@ -205,7 +205,7 @@ test("text, status and control colours keep their contrast on every surface they
   // The uses those pairs stand for.
   assert.match(css, /button\.quiet \{[^}]*color:var\(--accent-text\)/);
   assert.match(css, /button\.quiet:hover \{ background:var\(--sidebar-selected\); \}/);
-  assert.match(css, /button\.secondary \{ border-color:var\(--control-border\);/);
+  assert.match(css, /button\.secondary \{ border-color:transparent; background:var\(--control-tone\);/);
   assert.match(css, /\.toast\.error \{ color:var\(--danger\); background:var\(--danger-surface\); \}/);
   assert.match(css, /\.connection-banner strong \{[^}]*color:var\(--warning\)/);
   assert.match(css, /\.update-notice \{[^}]*background:var\(--info-surface\); color:var\(--ink\);/);

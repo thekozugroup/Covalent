@@ -132,7 +132,61 @@ SOFTWARE.
 
 
       <section id="folders-panel" role="tabpanel" aria-labelledby="folders-tab" tabindex="0" data-panel="folders">
-        <div class="panel-heading"><div><h2>Your links <span class="count" data-link-count>—</span></h2><p class="muted">A one-way link copies a folder from its source to every recipient you choose.</p></div><div class="button-row"><button type="button" class="secondary" data-open-tab="pair">Pair device</button><button type="button" data-open-create aria-controls="create-link">New link</button></div></div>
+        <div class="panel-heading"><div><h2>Your links <span class="count" data-link-count>—</span></h2><p class="muted">Copy a folder from this server to paired devices.</p></div><div class="button-row"><button type="button" class="secondary" data-open-tab="pair">Pair device</button><button type="button" data-open-create aria-controls="create-link" aria-expanded="false">New link</button></div></div>
+
+        <details id="create-link" class="card create-link" data-create-link>
+          <summary>Create a one-way link <span class="muted">Choose a folder and its first recipient</span></summary>
+        <form data-folder-offer-form>
+          <p class="muted">The recipient accepts your invitation and chooses where to keep the copy.</p>
+          <p class="notice" data-create-guidance>Pair a device first, then choose it below.</p>
+          <label>Recipient <select name="peerId" data-folder-peer required disabled><option value="">Unlock the console to load paired devices</option></select></label>
+          <label>Link name <input name="label" maxlength="120" placeholder="Documents" required /></label>
+          <details class="advanced" open>
+            <summary>Source folder</summary>
+            <label>Folder path on this server <input name="selectedRoot" value="/sync" maxlength="1024" required /></label>
+            <p class="muted">Use <code>/sync</code> if your folder is mounted there.</p>
+            <details><summary>Which path should I use?</summary><p class="muted">Enter the path inside the container. A browser folder picker would select files on the computer running the browser.</p></details>
+          </details>
+          <fieldset>
+            <legend>When should this link run?</legend>
+            <label class="cadence-choice">
+              <input type="radio" name="cadenceMode" value="manual" required />
+              <span>Manual<span class="muted">Copy only when you choose Run Now.</span></span>
+            </label>
+            <label class="cadence-choice">
+              <input type="radio" name="cadenceMode" value="scheduled" required />
+              <span>Scheduled<span class="muted">Copy at a regular interval.</span></span>
+            </label>
+            <label class="cadence-choice">
+              <input type="radio" name="cadenceMode" value="continuous" required />
+              <span>Continuous<span class="muted">Copy changes as devices connect.</span></span>
+            </label>
+            <label data-folder-schedule-interval hidden>Run every
+              <input name="intervalMinutes" type="number" min="15" max="525600" step="1" value="60" list="folder-schedule-options" disabled required /> minutes
+            </label>
+            <datalist id="folder-schedule-options"><option value="15" label="15 minutes"></option><option value="60" label="1 hour"></option><option value="1440" label="Daily"></option></datalist>
+          </fieldset>
+          <details class="advanced">
+            <summary>Deletion and Android options</summary>
+          <fieldset>
+            <legend>Android device conditions</legend>
+            <label><input type="checkbox" name="wifiOnly" /> Wi-Fi only on Android devices</label>
+            <label><input type="checkbox" name="chargingOnly" /> Charging only on Android devices</label>
+            <p class="muted">These shared choices affect Android devices in this link. They do not change this server or a Mac.</p>
+          </fieldset>
+          <fieldset>
+            <legend>Deletion options</legend>
+            <label><input type="checkbox" name="propagateSourceDeletions" /> Delete destination copies when source files are deleted</label>
+            <p class="muted">Off by default: deleting a source file leaves its destination copies untouched. Turning this on also removes those copies.</p>
+            <label><input type="checkbox" name="restoreLocalDeletions" /> Restore files deleted at a destination</label>
+            <p class="muted">Off by default: destination deletions stay local, even after source edits. Turning this on copies those files there again from the source.</p>
+          </fieldset>
+          </details>
+          <p class="muted">By default, source deletions keep destination copies, and files deleted at a destination stay deleted there.</p>
+          <p data-offer-preview aria-live="polite" hidden></p>
+          <div class="button-row"><button data-folder-offer-submit data-folder-mutation disabled>Send invitation</button><button type="button" class="quiet" data-close-create>Cancel</button></div>
+        </form>
+        </details>
 
         <section class="card links-card" aria-live="polite">
           <p data-folders-status>Loading your links…</p>
@@ -172,55 +226,10 @@ SOFTWARE.
           </div>
         </section>
 
-        <details id="create-link" class="card create-link" data-create-link>
-          <summary>Create a one-way link <span class="muted">Choose a folder and its first recipient</span></summary>
-        <form data-folder-offer-form>
-          <p class="muted">A one-way link copies a folder on this server to each recipient. Each recipient chooses where to keep its copy.</p>
-          <p class="notice" data-create-guidance>Pair a device first, then choose it below.</p>
-          <label>Recipient <select name="peerId" data-folder-peer required disabled><option value="">Unlock the console to load paired devices</option></select></label>
-          <label>Link name <input name="label" maxlength="120" placeholder="Documents" required /></label>
-          <details class="advanced" open>
-            <summary>Source folder</summary>
-            <label>Folder path on this server <input name="selectedRoot" value="/sync" maxlength="1024" required /></label>
-            <p class="muted">Enter a path that is already mounted into this server. The default <code>/sync</code> works when a writable folder is mounted there. A browser folder picker would select files on the computer running the browser and cannot grant this server access.</p>
-          </details>
-          <fieldset>
-            <legend>When should this link run?</legend>
-            <label><input type="radio" name="cadenceMode" value="manual" required /> Manual</label>
-            <p class="muted">Files are copied only when someone on this link chooses Run Now.</p>
-            <label><input type="radio" name="cadenceMode" value="scheduled" required /> Scheduled</label>
-            <p class="muted">The source starts one run at each interval.</p>
-            <label><input type="radio" name="cadenceMode" value="continuous" required /> Continuous</label>
-            <p class="muted">Covalent watches for changes and copies them whenever the devices can reach each other.</p>
-            <label data-folder-schedule-interval hidden>Run every
-              <input name="intervalMinutes" type="number" min="15" max="525600" step="1" value="60" list="folder-schedule-options" disabled required /> minutes
-            </label>
-            <datalist id="folder-schedule-options"><option value="15" label="15 minutes"></option><option value="60" label="1 hour"></option><option value="1440" label="Daily"></option></datalist>
-          </fieldset>
-          <details class="advanced">
-            <summary>Deletion and Android options</summary>
-          <fieldset>
-            <legend>Android device conditions</legend>
-            <label><input type="checkbox" name="wifiOnly" /> Wi-Fi only on Android devices</label>
-            <label><input type="checkbox" name="chargingOnly" /> Charging only on Android devices</label>
-            <p class="muted">These shared choices affect Android devices in this link. They do not change this server or a Mac.</p>
-          </fieldset>
-          <fieldset>
-            <legend>Deletion options</legend>
-            <label><input type="checkbox" name="propagateSourceDeletions" /> Delete destination copies when source files are deleted</label>
-            <p class="muted">Off by default: deleting a source file leaves its destination copies untouched. Turning this on also removes those copies.</p>
-            <label><input type="checkbox" name="restoreLocalDeletions" /> Restore files deleted at a destination</label>
-            <p class="muted">Off by default: destination deletions stay local, even after source edits. Turning this on copies those files there again from the source.</p>
-          </fieldset>
-          </details>
-          <p class="muted">By default, source deletions keep destination copies, and files deleted at a destination stay deleted there.</p>
-          <div class="button-row"><button data-folder-offer-submit data-folder-mutation disabled>Create link</button><button type="button" class="quiet" data-close-create>Cancel</button></div>
-        </form>
-        </details>
       </section>
 
       <section id="pair-panel" role="tabpanel" aria-labelledby="pair-tab" tabindex="0" data-panel="pair" hidden>
-        <div class="panel-heading"><div><h2>Your devices</h2><p class="muted">Pair once. Then add the device to any link.</p></div></div>
+        <div class="panel-heading"><div><h2>Your devices</h2><p class="muted">Pair once. Then add the device to any link.</p></div><button type="button" data-create-from-devices hidden>New link</button></div>
 
         <section class="card pairing-consent" data-network-card hidden aria-live="polite">
           <h3 data-network-peer></h3>

@@ -347,93 +347,29 @@ manual one-time address path; Tailscale does not enumerate devices for the app.
 
 ## Docker/Unraid web console
 
-The console is one responsive page with a centered 960px maximum width. It uses
-rounded white/dark cards, large pill buttons, outlined inputs, tabs, and a
-mobile breakpoint at 700px. It follows the system light/dark color scheme and
-disables transitions/scroll animation for reduced motion.
+### File sync journey
 
-Current web evidence (2026-08-28): 61/61 web tests passed with zero console
-errors or warnings. Fresh desktop and mobile light/dark, reduced-motion
-screenshots are in the ignored local directory
-`artifacts/ui-audit-0.2.0-local-20260828/web/`. They are inspection evidence,
-not release assets or GitHub links.
+Start on the server that holds the original files. Each recipient chooses a local folder for its copy. The source controls the schedule.
 
-The tab bar is one keyboard stop. Left/Right Arrow wraps through tabs, Home
-moves to Pair, and End moves to Settings; focus, selection, and the one visible
-tabpanel change together. All buttons and form controls retain a 44px minimum
-target. Primary-button text uses a theme-specific contrast token so both the
-dark theme's light blue accent and its lighter hover state keep readable dark
-labels.
+| Stage | What the user needs to know | How the console helps |
+| --- | --- | --- |
+| Open | Am I on the right server? | The header names the server and shows its connection state. Trusted sessions open directly. Other sessions prompt for an access token. |
+| Pair | Which device will receive my files? | With no peers, **Pair device** is the primary action. Use the other device’s address or discovery, then compare the code on both devices. Pairing alone copies nothing. |
+| Choose a folder | Which direction will files move? | **New link** opens above existing links. Choose a recipient, name the link and check the mounted path. A preview names the source, path and recipient before sending. |
+| Set timing | When will the copy run? | Choose **Manual**, **Scheduled** or **Continuous**. Scheduled reveals the interval. Deletion and Android options stay in a separate disclosure. |
+| Accept | Why haven’t files arrived yet? | After **Send invitation**, open Links on the recipient and accept with a destination folder. For another copy of the same folder, choose **Add recipient** on the original link. |
+| Verify | Did each device finish? | Read the status beside each recipient. A finished recipient can stop its worker while another is pending. The time above the list identifies the current start, next scheduled run or last finish. |
+| Recover | What should I check first? | Expand transfer details. Check source connectivity for a pending recipient. For a saved-state error, verify the original mount before retrying. A changed filesystem identity may require an administrator to verify the files and repair the folder binding. |
 
-### Header, status, and claim-token onboarding
+### Usability checks
 
-The page title is Covalent · Server console. The header shows Covalent and the
-connection state of this server, such as Connecting to this server…. The Unlock
-this console card contains the Server access token password field and the
-Unlock console action. The token is entered from the owner-only covalent claim output;
-it is held only in the current browser tab. The console does not accept a setup
-code.
+- **First use.** After pairing, start a link from Devices without searching for the next tab. Cancel and reopen the form. Verify the draft survives a status refresh and the direction preview follows the selected device.
+- **Returning users.** On Links, compare two recipients with different results. Check that a successful copy stays visible while the other waits. Confirm that polling preserves expanded details, input focus and pending choices.
+- **Recovery.** Distinguish a service outage from a scheduled link at rest. Check an unanswered request, a rejected change and an expired invitation. Confirm that retrying an unconfirmed request reuses its identity.
+- **Removal.** Read the device-specific confirmation, cancel it and verify that focus returns to the initiating control. Removing a recipient stops future transfers and keeps existing copies.
 
-First-run appearance is Connecting to this server… until the server responds. Without a
-token, data-changing operations remain locked. Invalid/expired token,
-unauthorized, certificate, protocol, offline, capacity, and job errors appear
-in a live toast with plain-language recovery copy; technical details are
-collapsed below it.
+The desktop sidebar becomes a horizontal tab list at 700 px. Arrow keys move between Links, Devices and Settings. Home selects Links and End selects Settings. The console follows system appearance and reduced motion. It uses locally available ABC Diatype Rounded with a rounded system fallback.
 
-### Pair tab
-
-The Pair tab begins with Pair a device, a Find devices button, a live search
-status, candidate list, and manual device address or Tailscale name form with
-Send pairing request. A pairing card appears after starting or receiving a
-pairing request, showing the other device, direction, large confirmation code,
-expiry, state, Confirm, and Cancel/Dismiss.
-
-An advanced disclosure provides pairing file creation, pairing file acceptance
-with role checkboxes, reply file and confirmation-code checks, identity/role/
-code/signature summary, Finish pairing buttons, clear exchange, and a final card
-to use the device for backups. This is the manual recovery path, not the normal direct pairing
-path.
-
-Audit no candidates, discovery off, incoming/outgoing, waiting, confirmed,
-complete, failed, expired, cancelled, settled-dismissed, mismatched protocol,
-and provider capacity/fingerprint failure. Confirm disabled/enabled states and
-that raw JSON appears only inside the explicit advanced exchange.
-
-### Backup tab
-
-The Backup tab has a heading, source directory (default /source), backup name,
-snapshot ID, Remembered backups card, and Backup devices fieldset. Provider rows
-show friendly name, immutable ID, usable/allocated/quota capacity, or a clear
-reason they are unavailable. A notice says selection is explicit and that an
-empty selection is local-only. Start backup and Try again/Confirm receipt
-controls appear in the status area.
-
-Audit locked versus unlocked list, empty list, selected/unselected providers,
-offline/unknown/full/stale capacity, starting/running, completed receipt,
-acknowledgement still needed, retry, and failure. A receipt that has not been
-acknowledged remains in bounded, origin-bound durable browser storage across a
-tab or browser restart. Covalent verifies its strict schema, future-clock bound,
-server context, and SHA-256 integrity before retrying the exact job, stores no
-access token, and removes the receipt only after the server returns the
-acknowledgement `204`. Seven days is a review marker, not destructive expiry: a
-valid record remains resumable for as long as the server may retain it. An
-exclusive same-origin Web Lock covers reconciliation, request, rendering, and
-acknowledgement so concurrent tabs cannot strand different receipts. Corrupt,
-changed, future-dated, or wrong-origin state blocks a new backup rather than
-silently discarding a possibly unacknowledged server result.
-
-### Restore tab
-
-The Restore tab is a compact form for Backup ID, Snapshot ID, writable target
-(default /restore), and conflict policy. Preview restore reveals a result card
-with signed entry count, target root, JSON-like path listing, Previous/Next
-page, Discard preview, a review checkbox, and a disabled-until-checked Restore
-this preview button.
-
-Audit no-write preview, pagination, discard, target/inventory change, unsafe
-path, conflict policies, and completed/failed restore. Verify that only the
-displayed signed target can be executed and that buttons do not activate before
-the review checkbox.
 
 ### Settings tab
 

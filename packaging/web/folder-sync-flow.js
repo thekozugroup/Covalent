@@ -540,8 +540,19 @@
     const run = share.linkRun;
     if (share.phase !== "ready" || !settings?.confirmed || settings.settings.paused
       || (settings.settings.cadence?.mode ?? "continuous") === "continuous" || run == null
-      || ["preparing", "running"].includes(run.phase)) return null;
+      || run.phase === "preparing") return null;
+    if (run.phase === "running") {
+      // An incoming link reports only the local result. Its worker can finish first.
+      const destination = share.incoming
+        ? (run.destinations.length === 1 ? run.destinations[0] : null)
+        : run.destinations.find((item) => item.peerId === share.peerId);
+      if (!destination || destination.result === "pending") return null;
+      return destination.result === "succeeded"
+        ? Object.freeze({ kind: "ready", text: "Completed" })
+        : Object.freeze({ kind: "attention", text: "Transfer incomplete. Check transfer details." });
+    }
     if (run.pendingRequest !== null) return Object.freeze({ kind: "waiting", text: "Run requested. Waiting for the source." });
+    if (run.phase === "succeeded") return Object.freeze({ kind: "ready", text: "Last sync completed" });
     if (["incomplete", "interrupted", "cancelled"].includes(run.phase)) {
       return Object.freeze({ kind: "attention", text: "The last run did not finish. Check each recipient below." });
     }
@@ -587,6 +598,9 @@
     }
     if (status.lifecycle === "initialScanning") {
       return Object.freeze({ kind: "checking", text: "Checking local folder contents before sync starts." });
+    }
+    if (status.issue === "journal") {
+      return Object.freeze({ kind: "attention", text: "Covalent can’t verify the saved sync state. Check that the original folder is mounted and accessible, then retry." });
     }
     if (status.lifecycle === "needsAttention" || status.issue !== null) {
       const text = status.issue === "initialScan"
@@ -645,7 +659,12 @@
       return Object.freeze({ kind: "syncing", text: "Syncing" });
     }
     if (share.linkRun?.phase === "preparing") return Object.freeze({ kind: "checking", text: "Checking folder" });
-    if (share.linkRun?.phase === "running") return Object.freeze({ kind: "syncing", text: "Syncing" });
+    if (share.linkRun?.phase === "running") {
+      if (!share.incoming && share.linkRun.destinations.some((item) => item.peerId === share.peerId && item.result === "pending")) {
+        return Object.freeze({ kind: "waiting", text: "Awaiting completion" });
+      }
+      return Object.freeze({ kind: "syncing", text: "Syncing" });
+    }
     if (status.connectionFreshness === "fresh" && share.peerConnection === "paused") {
       return Object.freeze({ kind: "paused", text: "Paused" });
     }

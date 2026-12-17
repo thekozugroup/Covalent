@@ -49,6 +49,26 @@ test("idle batch links remain ready while their transfer worker is stopped", () 
   }
 });
 
+test("a running batch distinguishes completed recipients from pending peers", () => {
+  const item = share({
+    phase: "ready", incoming: false, peerConnection: "disconnected",
+    linkSettings: linkState({ confirmed: true, settings: linkSettings({ cadence: { mode: "manual" } }) }),
+    linkRun: linkRun({ phase: "running", destinations: [
+      { peerId, result: "pending" }, { peerId: otherDeviceId, result: "succeeded" },
+    ] }),
+  });
+  assert.equal(folders.shareView(status(), item).text, "Awaiting completion");
+  assert.equal(folders.shareView(status(), { ...item, peerId: otherDeviceId }).text, "Completed");
+  const local = { ...item, incoming: true,
+    linkRun: linkRun({ phase: "running", destinations: [{ peerId: deviceId, result: "succeeded" }] }) };
+  const stopped = status({ lifecycle: "stopped", shares: [local] });
+  assert.equal(folders.statusSummary(stopped).kind, "ready");
+  assert.equal(folders.shareView(stopped, local).text, "Completed");
+  const completed = { ...local, linkRun: linkRun({ phase: "succeeded" }) };
+  assert.equal(folders.shareView(stopped, completed).text, "Last sync completed");
+  assert.match(folders.statusSummary(status({ issue: "journal", lifecycle: "needsAttention" })).text, /mounted/);
+});
+
 function linkSettings(overrides = {}) {
   return {
     deletionPolicy: linkPolicy,
