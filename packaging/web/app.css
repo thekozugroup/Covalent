@@ -21,11 +21,12 @@ header { display:grid; grid-template-columns:minmax(max-content,1fr) auto minmax
 [role="tablist"] { display:flex; align-items:center; gap:4px; padding:4px; background:var(--control-tone); border-radius:12px; }
 button[role="tab"] { min-width:0; gap:8px; color:var(--muted); background:transparent; border:0; }
 button[role="tab"]:hover { color:var(--ink); background:var(--well); }
-button[role="tab"][aria-selected="true"] { color:var(--ink); background:var(--surface); font-weight:600; box-shadow:inset 0 -2px var(--accent),0 1px 3px rgb(10 20 35 / .14); }
+button[role="tab"][aria-selected="true"] { color:var(--ink); background:var(--surface); font-weight:600; }
 button[role="tab"][aria-selected="true"] svg { color:var(--accent); }
 button[role="tab"] svg { flex:none; }
 @media (forced-colors:active) {
-  button[role="tab"][aria-selected="true"] { border:2px solid Highlight; }
+  button[role="tab"][aria-selected="true"] { forced-color-adjust:none; background:Highlight; color:HighlightText; }
+  button[role="tab"][aria-selected="true"] svg { color:currentColor; }
   button.link-widget,.tree-host,.tree-branches > span { border:1px solid ButtonText; }
   .folder-icon,.tree-host::after,.tree-branches > span::before,.tree-branches > span::after,.tree-host i { forced-color-adjust:none; }
   .device-tree { --wire:CanvasText; }
@@ -70,7 +71,12 @@ button.secondary:hover { background:color-mix(in srgb,var(--ink) 10%,var(--contr
 button.quiet { background:transparent; color:var(--accent-text); }
 button.quiet:hover { background:var(--hover); }
 button:disabled,button[aria-busy="true"] { cursor:not-allowed; opacity:.5; }
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible,[role="tabpanel"]:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+button[role="tab"]:focus-visible { outline:none; background:var(--ink); color:var(--canvas); }
+button[role="tab"]:focus-visible svg { color:currentColor; }
+@media (forced-colors:active) {
+  button[role="tab"]:focus-visible { forced-color-adjust:none; background:CanvasText; color:Canvas; }
+}
+button:not([role="tab"]):focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible,[role="tabpanel"]:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 input,textarea,select { width:100%; min-height:44px; padding:8px 16px; border:1px solid var(--control-border); border-radius:var(--radius-field); background:var(--canvas); color:inherit; font:inherit; caret-color:var(--accent); }
 input::placeholder,textarea::placeholder { color:var(--muted); opacity:1; }
 input:disabled,textarea:disabled,select:disabled { cursor:not-allowed; opacity:.6; }

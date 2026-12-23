@@ -11,7 +11,7 @@
   <Overview>Send ordinary files one way between paired devices. Each link has one source, one or more destinations, and shared timing and deletion choices. Use a separate child folder for each family contributor. The WebUI shortcut uses the host IP; open the configured HTTPS hostname instead when strict certificate hostname verification rejects that shortcut.</Overview>
   <Category>Backup: Tools:</Category>
   <WebUI>https://[IP]:[PORT:8443]/</WebUI>
-  <Icon>https://raw.githubusercontent.com/thekozugroup/Covalent/d3a69e520f0be7b4bd188f1dfb62b3039738251d/packaging/unraid/icon.png</Icon>
+  <Icon>https://raw.githubusercontent.com/thekozugroup/Covalent/0a65e7bd93e6089880a474a17b0f33c7810f4066/packaging/unraid/icon.png</Icon>
   <ExtraParams>--user=99:100 --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cap-drop=ALL --security-opt=no-new-privileges --label=com.centurylinklabs.watchtower.enable=true --label=com.centurylinklabs.watchtower.scope=covalent</ExtraParams>
   <PostArgs>serve</PostArgs>
   <CPUset/>

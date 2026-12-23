@@ -346,7 +346,7 @@ test("service refresh preserves the top tab list and app icon", async () => {
   const [app, html] = await Promise.all([source("app.js"), source("index.html")]);
   assert.match(html, /<nav role="tablist"[^>]+aria-orientation="horizontal"/);
   assert.doesNotMatch(html, /data-sidebar-toggle/);
-  const icon = await readFile(new URL("../unraid/icon.svg", root));
+  const icon = await readFile(new URL("icon.png", root));
   assert.equal(html.split(icon.toString("base64")).length, 3, "header and favicon embed the current artwork");
   const header = /<header>([\s\S]*?)<\/header>/.exec(html)?.[1];
   assert.match(header, /<h1>Covalent<\/h1>/);

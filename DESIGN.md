@@ -67,7 +67,7 @@ Keep Links, Devices and Settings in a horizontal tab list. Move it below the bra
 
 ## Interaction
 
-Keep 44px minimum button heights and 48px touch targets. Use a visible selected edge and a separate keyboard focus ring. Honor reduced motion for transitions.
+Keep 44px minimum button heights and 48px touch targets. Use a raised tonal fill for the selected tab and an inverted fill for keyboard focus. Honor reduced motion for transitions.
 
 ## Components
 

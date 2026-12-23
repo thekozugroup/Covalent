@@ -22,8 +22,13 @@ npm run check
 Rust and Docker embed the generated `index.html` directly, as before.
 
 The top tabs use native buttons and the tab controller in `tab-flow.js`.
-The renderer embeds `packaging/unraid/icon.svg` in the header and favicon.
-Regenerate the 256 px transparent PNG for Unraid when changing the artwork.
+Edit the rings and glass material in Apple's Icon Composer using packaging/web/Covalent.icon.
+From packaging/web, export both macOS renditions before regenerating the HTML.
+
+```sh
+xcrun ictool Covalent.icon --export-image --platform macOS --rendition Default --width 80 --height 80 --scale 1 --output-file icon.png
+xcrun ictool Covalent.icon --export-image --platform macOS --rendition Default --width 256 --height 256 --scale 1 --output-file ../unraid/icon.png
+```
 
 The navigation and refresh icons are genuine `lucide-react` 1.47.0 components,
 rendered into inline SVG at build time. The pinned dependency and lockfile make

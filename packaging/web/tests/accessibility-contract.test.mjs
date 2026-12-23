@@ -217,11 +217,13 @@ test("keyboard focus is visible everywhere, including the tab panels", async () 
     readFile(new URL("app.css", root), "utf8"),
     readFile(new URL("index.html", root), "utf8"),
   ]);
-  assert.doesNotMatch(css, /outline\s*:\s*(?:none|0)\b/, "no rule may remove the focus indicator");
+  assert.match(css, /button\[role="tab"\]:focus-visible \{ outline:none; background:var\(--ink\); color:var\(--canvas\);/);
+  const selected = /button\[role="tab"\]\[aria-selected="true"\] \{([^}]*)\}/.exec(css)[1];
+  assert.doesNotMatch(selected, /border|outline|box-shadow|text-decoration/);
   const ring = /([^{}]*:focus-visible[^{}]*)\{\s*outline:3px solid var\(--accent\); outline-offset:3px;\s*\}/.exec(css);
   assert.ok(ring, "the focus ring is a 3px accent outline with a 3px offset");
   const covered = ring[1].split(",").map((selector) => selector.trim());
-  for (const selector of ["button", "input", "textarea", "select", "summary", "a", '[role="tabpanel"]']) {
+  for (const selector of ['button:not([role="tab"])', "input", "textarea", "select", "summary", "a", '[role="tabpanel"]']) {
     assert.ok(covered.includes(`${selector}:focus-visible`), `${selector} has no focus ring`);
   }
   // Everything the page makes focusable is one of those. The three panels are
