@@ -1043,7 +1043,7 @@ function renderLinkRun(container, status, share) {
     schedule.className = "muted";
     schedule.textContent = run.nextDueAtUnixMs === null
       ? "The source keeps this schedule. The next run time is not known yet."
-      : `Next run: ${new Date(run.nextDueAtUnixMs).toLocaleString()}.`;
+      : `Next run: ${new Date(run.nextDueAtUnixMs).toLocaleString(undefined, { timeZoneName: "short" })}.`;
     section.append(schedule);
   }
   if (run.destinations.length > 0) {
@@ -1631,7 +1631,7 @@ function updateLinkCard(item, status, members, share, source, rows, timing) {
   card.querySelector(".widget-state").textContent = state;
   card.querySelector(".widget-cadence").textContent = timing;
   card.dataset.state = state;
-  card.querySelector(".tree-host").textContent = host;
+  card.querySelector(".tree-host span").textContent = host;
   const branches = card.querySelector(".tree-branches");
   const localIndex = devices.findIndex(([, local]) => local);
   const visible = names.length > 3
@@ -1642,7 +1642,6 @@ function updateLinkCard(item, status, members, share, source, rows, timing) {
     node.textContent = name;
     return node;
   }));
-  card.setAttribute("aria-label", [share.label, "Host " + host, "Recipients " + names.join(", "), state, timing].join(". "));
 }
 
 function showLink(id, focus = false) {
@@ -1660,7 +1659,8 @@ function showLink(id, focus = false) {
   const origin = items.find((item) => item.dataset.folderId === previous);
   const target = selected ? backToLinks : origin?.querySelector(".link-widget") ?? linksList.querySelector(".link-widget") ?? linksPanel;
   target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: selected ? "start" : "nearest" });
+  if (selected) window.scrollTo(0, 0);
+  else target.scrollIntoView({ block: "nearest" });
 }
 
 function reconcileLinkPage(visibleIds) {
@@ -1674,8 +1674,10 @@ function reconcileLinkPage(visibleIds) {
 
 function leaveLink() {
   if (!location.hash.startsWith("#link/")) return;
-  history.replaceState(null, "", location.pathname + location.search);
+  const openedHere = selectedLink && history.state?.link === selectedLink;
   showLink(null);
+  if (openedHere) history.back();
+  else history.replaceState(null, "", location.pathname + location.search);
 }
 
 function navigateLink(id) {
@@ -1711,7 +1713,7 @@ backToLinks.addEventListener("click", () => {
 window.addEventListener("popstate", () => {
   if (location.hash && !location.hash.startsWith("#link/")) return;
   const id = location.hash ? location.hash.slice(6) : null;
-  if (id === selectedLink && !linksList.querySelector(".moving-link")) return;
+  if (id === selectedLink && (linksPanel.hidden || !linksList.querySelector(".moving-link"))) return;
   if (linksPanel.hidden && id) tabFlow.activate(tabs, panels, $("[data-tab=folders]"));
   if (id) syncFolderPolling(true);
   navigateLink(id);
@@ -1766,6 +1768,7 @@ function renderFolderStatus(status) {
       title.textContent = "Recipients";
       title.className = "recipient-heading";
       heading.append(name, description, time, host);
+      heading.append($("#link-widget").content.querySelector(".folder-icon").cloneNode(true));
       const recipients = document.createElement("ul");
       recipients.className = "recipient-list";
       recipients.setAttribute("aria-label", "Recipients");
@@ -1790,7 +1793,7 @@ function renderFolderStatus(status) {
     const label = active ? "Started" : nextDue ? "Next run" : "Last run ended";
     heading.children[2].hidden = !time;
     heading.children[2].textContent = time ? label + " " + new Date(time).toLocaleString(undefined, {
-      month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
     }) : "";
     const recipientRows = folderSync.shareRecipients(status, members, folderDeviceId, ownDeviceName);
     updateLinkCard(item, status, members, share, sourceName, recipientRows, timing);
@@ -2536,26 +2539,6 @@ $("[data-update-dismiss]").addEventListener("click", () => {
   // The button is gone; keep keyboard focus somewhere sensible.
   $('[data-tab][aria-selected="true"]').focus();
 });
-
-// Sidebar collapse changes presentation only; navigation keeps its labels.
-function setSidebarExpanded(expanded) {
-  const sidebar = $("#console-sidebar");
-  const button = $("[data-sidebar-toggle]");
-  sidebar.dataset.state = expanded ? "expanded" : "collapsed";
-  document.body.classList.toggle("sidebar-collapsed", !expanded);
-  button.setAttribute("aria-expanded", String(expanded));
-  button.setAttribute("aria-label", expanded ? "Collapse sidebar" : "Expand sidebar");
-  button.title = expanded ? "Collapse sidebar" : "Expand sidebar";
-}
-$("[data-sidebar-toggle]").addEventListener("click", () => {
-  setSidebarExpanded($("#console-sidebar").dataset.state !== "expanded");
-});
-const compactSidebar = globalThis.matchMedia("(max-width:700px)");
-function syncNavigation() {
-  $("#console-sidebar [role=tablist]").setAttribute("aria-orientation", compactSidebar.matches ? "horizontal" : "vertical");
-}
-syncNavigation();
-compactSidebar.addEventListener("change", syncNavigation);
 
 void tryTrustedAccess();
 loadStatus();

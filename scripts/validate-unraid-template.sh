@@ -24,6 +24,7 @@ else
 fi
 
 for required in \
+  '/packaging/unraid/icon[.]png</Icon>' \
   '<Privileged>false</Privileged>' \
   'Target="/source"' \
   'Target="/boot-source"' \
@@ -61,9 +62,9 @@ if grep -q '<WebUI>http://' "$template" \
   exit 1
 fi
 
-icon_path="$repo_root/packaging/unraid/icon.svg"
-if [ ! -s "$icon_path" ]; then
-  echo "Unraid icon is missing" >&2
+icon_path="$repo_root/packaging/unraid/icon.png"
+if [ ! -s "$icon_path" ] || [ "$(od -An -tx1 -N8 "$icon_path" | tr -d ' \n')" != "89504e470d0a1a0a" ]; then
+  echo "Unraid icon must be a PNG" >&2
   exit 1
 fi
 

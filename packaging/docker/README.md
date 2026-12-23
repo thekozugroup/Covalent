@@ -84,9 +84,8 @@ branch pushes do not deploy unfinished work.
 
 ## Web console updates
 
-The console has a collapsible sidebar. Open **Links**, then **Settings** on a
-link to change its shared timing and deletion options from either endpoint.
-**Server** contains settings and help specific to this server. The console
+Use the top tabs to open **Links**, select a folder, then choose **Settings** to change its shared timing and deletion options from either endpoint.
+The **Settings** tab contains settings and help specific to this server. The console
 must be unlocked before it shows private links and their controls.
 
 For a UI-only update, `Dockerfile.webui` retains the pinned release engine and

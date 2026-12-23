@@ -29,7 +29,7 @@ The current deployment uses Atmos as the source of Music, with Waypoint and Atla
 
 ## Brand Commitments
 
-Preserve the Covalent name and overlapping-circle logo. Keep the logo at the top left of the sidebar and Covalent as the main page heading. The user requested the supplied screenshot’s quiet sidebar, generous spacing, restrained colors, and serif headings. Navigation must collapse to icons.
+Use the Covalent wordmark and interlocking rings on a cobalt tile. Keep Links, Devices and Settings visible as horizontal tabs, including on phones.
 
 ## Product Principles
 

@@ -184,16 +184,16 @@ test("text, status and control colours keep their contrast on every surface they
   // [foreground, background, minimum]. 4.5:1 for text, 3:1 for the outline of a
   // control and for the focus ring.
   const pairs = [
-    ["ink", "canvas", 4.5], ["ink", "surface", 4.5], ["ink", "sidebar", 4.5], ["ink", "sidebar-selected", 4.5],
+    ["signal", "surface", 3], ["muted", "well", 4.5], ["ink", "canvas", 4.5], ["ink", "surface", 4.5], ["ink", "hover", 4.5],
     ["ink", "control-tone", 4.5], ["ink", "info-surface", 4.5], ["ink", "warning-surface", 4.5],
-    ["muted", "canvas", 4.5], ["muted", "surface", 4.5], ["muted", "sidebar", 4.5], ["muted", "control-tone", 4.5],
-    ["accent-text", "canvas", 4.5], ["accent-text", "surface", 4.5], ["accent-text", "sidebar-selected", 4.5],
+    ["muted", "canvas", 4.5], ["muted", "surface", 4.5], ["muted", "control-tone", 4.5],
+    ["accent-text", "canvas", 4.5], ["accent-text", "surface", 4.5], ["accent-text", "hover", 4.5],
     ["accent-text", "info-surface", 4.5], ["muted", "info-surface", 4.5], ["accent", "info-surface", 3],
     ["danger", "canvas", 4.5], ["danger", "surface", 4.5], ["danger", "danger-surface", 4.5],
     ["success", "canvas", 4.5], ["success", "surface", 4.5], ["success", "success-surface", 4.5],
     ["warning", "warning-surface", 4.5],
     ["control-border", "surface", 3], ["control-border", "canvas", 3],
-    ["accent", "canvas", 3], ["accent", "surface", 3], ["accent", "sidebar", 3], ["accent", "sidebar-selected", 3],
+    ["accent", "canvas", 3], ["accent", "surface", 3], ["accent", "hover", 3],
     ["accent", "control-tone", 3], ["accent", "warning-surface", 3],
   ];
   for (const [theme, block] of themeBlocks(css)) {
@@ -204,7 +204,7 @@ test("text, status and control colours keep their contrast on every surface they
   }
   // The uses those pairs stand for.
   assert.match(css, /button\.quiet \{[^}]*color:var\(--accent-text\)/);
-  assert.match(css, /button\.quiet:hover \{ background:var\(--sidebar-selected\); \}/);
+  assert.match(css, /button\.quiet:hover \{ background:var\(--hover\); \}/);
   assert.match(css, /button\.secondary \{ border-color:transparent; background:var\(--control-tone\);/);
   assert.match(css, /\.toast\.error \{ color:var\(--danger\); background:var\(--danger-surface\); \}/);
   assert.match(css, /\.connection-banner strong \{[^}]*color:var\(--warning\)/);

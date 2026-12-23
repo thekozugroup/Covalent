@@ -337,21 +337,17 @@ test("sender and receiver Settings buttons open editable shared controls and rem
   }
 });
 
-test("sidebar navigation handles vertical arrow keys", () => {
-  assert.equal(tabs.targetIndex(0, 3, "ArrowDown"), 1);
-  assert.equal(tabs.targetIndex(0, 3, "ArrowUp"), 2);
+test("horizontal tabs leave vertical scrolling to the browser", () => {
+  assert.equal(tabs.targetIndex(0, 3, "ArrowDown"), null);
+  assert.equal(tabs.targetIndex(0, 3, "ArrowUp"), null);
 });
 
-test("service refresh updates node status without replacing shadcn sidebar contents", async () => {
-  const [app, html, css] = await Promise.all([source("app.js"), source("index.html"), source("app.css")]);
-  assert.match(html, /<aside[^>]*data-state="expanded"/);
-  const sidebarHeader = /<div data-slot="sidebar-header">([\s\S]*?)<\/div>/.exec(html)?.[1];
-  assert.match(sidebarHeader, /<span class="sidebar-brand"[^>]*aria-label="Covalent"[^>]*>/);
-  assert.match(sidebarHeader, /<svg viewBox="0 0 88 64"/);
-  assert.match(sidebarHeader, /<button[^>]*data-sidebar-toggle[^>]*>[\s\S]*lucide-panel-left/);
-  assert.doesNotMatch(sidebarHeader, />Covalent</);
-  assert.match(css, /\[data-state="collapsed"\] \.sidebar-label \{ display:none; \}/);
-  assert.doesNotMatch(css, /\[data-state="collapsed"\] \.sidebar-brand[^}]*display:none/);
+test("service refresh preserves the top tab list and app icon", async () => {
+  const [app, html] = await Promise.all([source("app.js"), source("index.html")]);
+  assert.match(html, /<nav role="tablist"[^>]+aria-orientation="horizontal"/);
+  assert.doesNotMatch(html, /data-sidebar-toggle/);
+  const icon = await readFile(new URL("../unraid/icon.svg", root));
+  assert.equal(html.split(icon.toString("base64")).length, 3, "header and favicon embed the current artwork");
   const header = /<header>([\s\S]*?)<\/header>/.exec(html)?.[1];
   assert.match(header, /<h1>Covalent<\/h1>/);
   assert.doesNotMatch(header, /brand-mark|data-device-name/);
@@ -362,11 +358,11 @@ test("service refresh updates node status without replacing shadcn sidebar conte
   for (const offline of [false, true]) {
     const name = { textContent: "", dataset: {} };
     const status = { textContent: "" };
-    const sidebar = { set textContent(value) { assert.fail(`Service refresh destroyed navigation: ${value}`); } };
+    const tabList = { set textContent(value) { assert.fail(`Service refresh destroyed navigation: ${value}`); } };
     const versions = [];
     const load = new Function("$", "api", "document", "PROTOCOL_VERSION", "ProtocolMismatchError", "errorCopy", "failToConnect", "renderServerVersion",
       `return async () => {${body}};`)(
-      (selector) => ({ "[data-device-name]": name, "[data-node-state]": status, "[data-state]": sidebar })[selector],
+      (selector) => ({ "[data-device-name]": name, "[data-node-state]": status, "[role=tablist]": tabList })[selector],
       async () => {
         if (offline) throw new Error("offline");
         return { protocolVersion: 1, deviceName: "Waypoint", state: "ready", lanDiscovery: false };
@@ -450,7 +446,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
     },
   });
   const list = element();
-  const nodes = new Map([["[data-folders-list]", list]]);
+  const nodes = new Map([["[data-folders-list]", list], ["#link-widget", { content: { querySelector: () => ({ cloneNode: element }) } }]]);
   const document = { createElement: element, activeElement: null };
   let controlRenders = 0;
   let runRenders = 0;

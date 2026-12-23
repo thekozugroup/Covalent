@@ -519,3 +519,38 @@ test("the console speaks one vocabulary: link, device, this server, access token
   }
   assert.equal(copy.SUMMARIES.some((summary) => /backup server/i.test(summary)), false);
 });
+
+test("leaving a link consumes its history entry and forward restores the detail", async () => {
+  const app = await source("app.js");
+  const leave = between(app, "function leaveLink()", "function navigateLink(");
+  const pop = between(app, 'window.addEventListener("popstate"', "function renderFolderStatus(");
+  const location = { pathname: "/", search: "", hash: "#link/music" };
+  const calls = [];
+  const history = {
+    state: { link: "music" },
+    back() { calls.push("back"); location.hash = ""; },
+    replaceState() { calls.push("replace"); location.hash = ""; },
+  };
+  const linksPanel = { hidden: true };
+  const window = { addEventListener(type, handler) { this[type] = handler; } };
+  const leaveLink = new Function("location", "history", "linksPanel", "window", "calls", `
+    let selectedLink = "music";
+    const showLink = id => { selectedLink = id; };
+    const navigateLink = id => { calls.push(id); selectedLink = id; };
+    const tabFlow = { activate() { linksPanel.hidden = false; } };
+    const tabs = [], panels = [], $ = () => ({}), syncFolderPolling = () => {};
+    ${leave}
+    ${pop}
+    return leaveLink;
+  `)(location, history, linksPanel, window, calls);
+  leaveLink();
+  window.popstate();
+  assert.deepEqual(calls, ["back"], "tab focus stays on Devices after leaving a detail");
+  location.hash = "#link/music";
+  window.popstate();
+  assert.equal(linksPanel.hidden, false);
+  assert.deepEqual(calls, ["back", "music"]);
+  history.state = null;
+  leaveLink();
+  assert.equal(calls.at(-1), "replace", "a direct link stays in the app");
+});

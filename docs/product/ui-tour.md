@@ -369,7 +369,7 @@ Start on the server that holds the original files. Each recipient chooses a loca
 - **Recovery.** Distinguish a service outage from a scheduled link at rest. Check an unanswered request, a rejected change and an expired invitation. Confirm that retrying an unconfirmed request reuses its identity.
 - **Removal.** Read the device-specific confirmation, cancel it and verify that focus returns to the initiating control. Removing a recipient stops future transfers and keeps existing copies.
 
-The desktop sidebar becomes a horizontal tab list at 700 px. Arrow keys move between Links, Devices and Settings. Home selects Links and End selects Settings. The console follows system appearance and reduced motion. It uses locally available ABC Diatype Rounded with a rounded system fallback.
+The top tabs move below the server name on narrow screens. Left and Right move between Links, Devices and Settings. Home selects Links and End selects Settings. The console follows system appearance and reduced motion. It uses locally available ABC Diatype Rounded with a rounded system fallback.
 
 
 ### Settings tab
