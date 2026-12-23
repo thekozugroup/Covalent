@@ -1,0 +1,36 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.04500,0.52500,1.00000,1.00000",
+      "srgb:0.03500,0.14500,0.83500,1.00000"
+    ]
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Rings.svg",
+          "name": "Interlocking rings",
+          "glass": true,
+          "hidden": false
+        }
+      ],
+      "name": "Rings",
+      "lighting": "individual",
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.60
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}
