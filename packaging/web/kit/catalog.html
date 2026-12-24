@@ -75,7 +75,7 @@
   <section class="kit-section" id="patterns">
     <div class="kit-heading">
       <h2>Link overview</h2>
-      <label>State <select id="state"><option>Last sync complete</option><option>Syncing</option><option>Paused</option><option>Needs attention</option><option>Accept invitation</option></select></label>
+      <label>State <select id="state"><option>Last sync complete</option><option>Syncing</option><option>Paused</option><option>1 of 2 needs attention</option><option>Needs attention</option><option>Accept invitation</option></select></label>
     </div>
     <div class="sample">
       {{back}}
@@ -164,6 +164,7 @@
 {{widget}}
 <script>{{navigation}}</script>
 <script>
+{{motion}}
 const get = selector => document.querySelector(selector);
 CovalentTabFlow.install(document);
 const item = get(".folder-list li");
@@ -179,31 +180,36 @@ item.append(details);
 function changeState() {
   const state = get("#state").value;
   const good = state === "Last sync complete";
-  const issue = state === "Needs attention";
+  const partial = state === "1 of 2 needs attention";
+  const issue = partial || state === "Needs attention";
   const invite = state === "Accept invitation";
   card.dataset.state = state;
-  get(".widget-state").textContent = state;
+  get(".widget-state").textContent = good ? state + " · Dec 24, 9:00 AM PST" : state;
   get(".tree-host").innerHTML = invite ? "Atmos" : "Atmos<small>Here</small>";
   get(".tree-branches").innerHTML = invite ? "<span>Atlas<small>Here</small></span>" : "<span>Atlas</span><span>Waypoint</span>";
   get(".detail-host strong").textContent = invite ? "Atmos" : "Atmos · Here";
-  get(".widget-time").textContent = get(".run-time").textContent = good ? "Next run at 10:00 AM" : state === "Syncing" ? "Started at 9:00 AM" : "";
+  get(".widget-time").textContent = good ? "Next run Dec 24, 10:00 AM PST" : state === "Syncing" ? "Started at 9:00 AM" : "";
+  get(".run-time").textContent = good ? "Last sync complete · Dec 24, 9:00 AM PST\nNext run Dec 24, 10:00 AM PST" : state === "Syncing" ? "Started at 9:00 AM" : "";
   get(".link-run p").textContent = issue ? "Check the connection to each device." : state;
   get(".recipient-list").replaceChildren(...(invite ? ["Atlas"] : ["Atlas","Waypoint"]).map(name => {
     const row = document.createElement("li");
     row.innerHTML = '<div class="recipient-identity"><strong></strong><span class="folder-state"></span></div>';
     row.querySelector("strong").textContent = name;
     row.dataset.local = String(invite);
-    row.querySelector("span").dataset.kind = good ? "ready" : issue ? "attention" : "info";
-    row.querySelector("span").textContent = state;
+    const copied = partial && name === "Atlas";
+    row.querySelector("span").dataset.kind = good || copied ? "ready" : issue ? "attention" : "info";
+    row.querySelector("span").textContent = copied ? "Completed" : partial ? "Transfer incomplete. Check transfer details." : state;
     return row;
   }));
 }
 get("#state").onchange = changeState;
 changeState();
 function openDetail(open) {
-  item.classList.toggle("is-detail",open);
-  back.hidden = !open;
-  (open ? back : card).focus({preventScroll:true});
+  transitionLink(item, () => {
+    item.classList.toggle("is-detail",open);
+    back.hidden = !open;
+    (open ? back : card).focus({preventScroll:true});
+  });
 }
 card.onclick = () => openDetail(true);
 back.onclick = () => openDetail(false);

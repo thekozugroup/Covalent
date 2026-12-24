@@ -65,7 +65,7 @@ Use the tokens at the top of [app.css](packaging/web/app.css). Add any new seman
 
 - Use local rounded fonts with a system fallback. Keep code, addresses and pairing groups in monospace.
 - Keep the page flat. Use an opaque surface for reading, a pale inset for grouped rows and translucent material for controls over content. Maintain legibility with blur disabled.
-- Use the Icon Composer artwork for the browser, console and Unraid. Reserve the blue folder for individual links.
+- Use the layered slate-blue Icon Composer rings for macOS and the matching exports for the console and Unraid. Use the folder SF Symbol on macOS and the standard Lucide Folder outline in the web console. Keep brand marks off folders.
 - Use 8 px between related controls, 12 px between a label and group, 16 px between fields and 24 px between sections. The desktop workspace is at most 944 px wide. At 700 px and below use 16 px gutters, 20 px insets and 26 px card corners.
 - Pair a single primary action with neutral alternatives. Minimum target height is 44 px, or 48 px with a coarse pointer. Keep equal widths for adjacent actions. Allow long labels to wrap.
 

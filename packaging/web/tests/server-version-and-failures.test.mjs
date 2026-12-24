@@ -364,6 +364,7 @@ async function failuresRefresher(current, respond) {
     runFailures: new Map(),
     runFailuresAvailable: true,
     runFailuresRefreshing: false,
+    missingFailure: null,
     folderController: { current: () => current },
     apiResponse: async (...args) => { calls.requests.push(args); return respond(NodeApiError); },
     renderFolderStatus: () => { calls.renders += 1; },
@@ -405,6 +406,8 @@ test("failure causes are asked for only when needed, quietly, and an older serve
     const quiet = await failuresRefresher(failing, failure);
     await quiet.context.refreshRunFailures();
     assert.equal(quiet.calls.loud, 0, "no banner and no message for this read");
+    await quiet.context.refreshRunFailures();
+    assert.equal(quiet.calls.requests.length, 1, "back off after transient errors");
     assert.equal(quiet.context.runFailuresAvailable, true, "only a 404 stops the asking");
     assert.equal(quiet.context.runFailures.size, 0);
   }
@@ -424,7 +427,14 @@ test("failure causes are asked for only when needed, quietly, and an older serve
   await first;
   assert.equal(slow.context.runFailuresRefreshing, false);
   await slow.context.refreshRunFailures();
-  assert.equal(slow.calls.requests.length, 2);
+  assert.equal(slow.calls.requests.length, 1, "a known local cause needs no repeat read");
+  slow.context.folderController.current = () => ({ shares: [failedShare({ linkRun: { ...failedShare().linkRun, generation: 4 } })] });
+  await slow.context.refreshRunFailures();
+  assert.equal(slow.calls.requests.length, 2, "a new generation requires a new read");
+  const remote = await failuresRefresher(failing, assert.fail);
+  remote.context.folderDeviceId = "source";
+  await remote.context.refreshRunFailures();
+  assert.equal(remote.calls.requests.length, 0, "remote causes cannot be retrieved locally");
 
   // The answer arrived after the console moved to another server.
   const moved = await failuresRefresher(failing, () => ({ body }));
@@ -440,4 +450,22 @@ test("failure causes are asked for only when needed, quietly, and an older serve
   assert.match(definition(app, "clearFolderSyncAccess"), /runFailures = new Map\(\);\s*runFailuresAvailable = true;/);
   assert.match(definition(app, "refreshLinkRun"), /runFailures\.get\(share\.folderId\) \?\? null\]\);/,
     "a cause that arrives later redraws the run details");
+});
+
+test("unexplained failures back off per local run and remote interruptions need no request", async () => {
+  const run = { ...failedShare().linkRun, phase: "interrupted", destinations: [] };
+  const current = { shares: [failedShare({ incoming: true, linkRun: run })] };
+  const { context, calls } = await failuresRefresher(current, () => ({ body: { schemaVersion: 1, failures: [] } }));
+  await context.refreshRunFailures();
+  assert.equal(calls.requests.length, 0);
+  current.shares[0].incoming = false;
+  await context.refreshRunFailures();
+  await context.refreshRunFailures();
+  assert.equal(calls.requests.length, 1);
+  run.generation++;
+  await context.refreshRunFailures();
+  assert.equal(calls.requests.length, 2, "a new run does not inherit the delay");
+  context.missingFailure.retryAt = 0;
+  await context.refreshRunFailures();
+  assert.equal(calls.requests.length, 3);
 });

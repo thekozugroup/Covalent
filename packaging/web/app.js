@@ -565,6 +565,7 @@ let folderDeviceId = null;
 let runFailures = new Map();
 let runFailuresAvailable = true;
 let runFailuresRefreshing = false;
+let missingFailure = null;
 const folderController = folderSync.coordinator({
   api: folderApi,
   storage: folderSync.lazySessionStorage(globalThis),
@@ -900,10 +901,10 @@ function renderFolderError(error) {
 
 const folderMutationDisabledState = new WeakMap();
 
-function setFolderMutationLock(locked) {
-  document.querySelectorAll("[data-folder-mutation]").forEach((control) => {
+function setFolderMutationLock(locked, root = document) {
+  root.querySelectorAll("[data-folder-mutation]").forEach((control) => {
     if (locked) {
-      folderMutationDisabledState.set(control, control.disabled);
+      if (!folderMutationDisabledState.has(control)) folderMutationDisabledState.set(control, control.disabled);
       control.disabled = true;
     } else if (folderMutationDisabledState.has(control)) {
       control.disabled = folderMutationDisabledState.get(control);
@@ -924,7 +925,6 @@ function folderActionButton(label, action, className = "secondary") {
   button.className = className;
   button.dataset.folderMutation = "";
   button.textContent = label;
-  button.disabled = folderController.isMutationLocked();
   button.addEventListener("click", action);
   return button;
 }
@@ -1085,7 +1085,7 @@ function renderLinkRun(container, status, share) {
     );
   });
   button.dataset.linkRunButton = active ? "active" : "idle";
-  button.disabled = button.disabled || active || share.linkSettings.settings.paused
+  button.disabled = active || share.linkSettings.settings.paused
     || (saved !== null && saved.folderId !== share.folderId);
   container.prepend(button);
   container.append(section);
@@ -1124,13 +1124,19 @@ function refreshLinkRun(container, status, share) {
   const previous = container.querySelector(".link-run");
   const button = container.querySelector("[data-link-run-button]");
   const focused = button !== null && document.activeElement === button;
-  const open = previous?.open ?? false;
+  const run = share.linkRun;
+  const problem = run && (run.rejectedRequest || ["incomplete", "interrupted"].includes(run.phase))
+    ? JSON.stringify([run.generation, run.phase, run.rejectedRequest]) : "";
+  const open = previous?.open || Boolean(problem && (!previous || container.dataset.problem !== problem));
+  container.dataset.problem = problem;
+  const summaryFocused = previous && previous.querySelector("summary") === document.activeElement;
   previous?.remove();
   button?.remove();
   if (share.linkSettings !== null && firstLinkMember(status, share)) renderLinkRun(container, status, share);
   const updated = container.querySelector(".link-run");
   if (updated) updated.open = open;
   if (focused) container.querySelector("[data-link-run-button]")?.focus();
+  else if (previous && summaryFocused) updated?.querySelector("summary")?.focus({ preventScroll: true });
   container.dataset.runState = state;
 }
 
@@ -1153,7 +1159,10 @@ function renderLinkSettings(container, status, share) {
     card.hidden = !card.hidden;
     settingsButton.setAttribute("aria-expanded", String(!card.hidden));
     if (card.hidden) expandedLinkSettings.delete(share.folderId);
-    else expandedLinkSettings.add(share.folderId);
+    else {
+      expandedLinkSettings.add(share.folderId);
+      reveal(card);
+    }
   });
   if (!state.confirmed) {
     const current = document.createElement("p");
@@ -1207,7 +1216,7 @@ function renderLinkSettings(container, status, share) {
   androidHelp.textContent = "These shared conditions apply only on Android devices in this link.";
   const submit = document.createElement("button");
   submit.dataset.folderMutation = "";
-  submit.disabled = folderController.isMutationLocked() || !state.confirmed || state.pendingChange !== null;
+  submit.disabled = !state.confirmed || state.pendingChange !== null;
   submit.textContent = state.conflictedChange === null ? "Save link settings" : "Save reviewed settings";
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1259,6 +1268,9 @@ function renderAddDestination(container, status, share) {
   const peers = status.peers.filter((peer) => !memberIds.has(peer.peerId));
   const details = document.createElement("details");
   details.className = "add-recipient";
+  details.addEventListener("toggle", () => {
+    if (details.open) reveal(details.querySelector("form") ?? details.querySelector("p"));
+  });
   const summary = document.createElement("summary");
   summary.textContent = "Add recipient";
   const explanation = document.createElement("p");
@@ -1423,6 +1435,7 @@ function renderFolderActions(container, status, share, view) {
 function renderFolderPeers(status) {
   const paired = status.peers.length > 0;
   const available = status.availability === "available";
+  $("[data-link-commands]").hidden = false;
   $("[data-create-guidance]").hidden = paired || !available;
   $("[data-create-from-devices]").hidden = !paired || !available;
   $("[data-open-create]").hidden = !paired || !available;
@@ -1503,13 +1516,11 @@ function pairedDeviceItem(peer) {
   state.setAttribute("aria-live", "polite");
   const submit = document.createElement("button");
   submit.dataset.folderMutation = "";
-  submit.disabled = folderController.isMutationLocked();
   submit.textContent = "Verify and save";
   const cancel = document.createElement("button");
   cancel.type = "button";
   cancel.className = "quiet";
   cancel.dataset.folderMutation = "";
-  cancel.disabled = folderController.isMutationLocked();
   cancel.textContent = "Cancel";
   cancel.addEventListener("click", () => {
     folderController.cancelPeerAddressRefresh(peer.peerId);
@@ -1549,6 +1560,7 @@ function pairedDeviceItem(peer) {
   });
   form.append(label, explanation, state, submit, cancel);
   item.append(details, update, form);
+  if (folderController.isMutationLocked()) setFolderMutationLock(true, item);
   return item;
 }
 
@@ -1611,6 +1623,7 @@ function linkState(status, share, members) {
     }
     return "Awaiting completion";
   }
+  if (share.linkRun?.phase === "incomplete") return "Partial sync · needs attention";
   if (share.linkRun?.phase === "succeeded") return "Last sync complete";
   return views.some((view) => view.kind === "waiting") ? "Waiting" : "Ready";
 }
@@ -1637,9 +1650,11 @@ function updateLinkCard(item, status, members, share, source, rows, timing, runT
     return node;
   }
   card.querySelector(".widget-name").textContent = share.label;
-  card.querySelector(".widget-state").textContent = state;
+  const completed = state === "Last sync complete" && share.linkRun?.endedAtUnixMs;
+  card.querySelector(".widget-state").textContent = completed ? state + " · " + linkDate.format(completed) : state;
   card.querySelector(".widget-cadence").textContent = timing;
-  card.querySelector(".widget-time").textContent = runTime;
+  const next = share.linkRun?.nextDueAtUnixMs;
+  card.querySelector(".widget-time").textContent = !completed ? runTime : next ? "Next run " + linkDate.format(next) : "";
   card.dataset.state = state;
   labelDevice(card.querySelector(".tree-host"), source, localHost);
   const branches = card.querySelector(".tree-branches");
@@ -1650,9 +1665,18 @@ function updateLinkCard(item, status, members, share, source, rows, timing, runT
   branches.replaceChildren(...visible.map(([name, local]) => labelDevice(document.createElement("span"), name, local)));
 }
 
+// Build controls only for the page being opened. Keep mounted forms for unsaved edits.
+const pendingDetails = new WeakMap();
+const linkDateOptions = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" };
+let linkDate = new Intl.DateTimeFormat(undefined, linkDateOptions);
+
 function showLink(id, focus = false) {
   const items = Array.from(linksList.children);
   const selected = items.find((item) => item.dataset.folderId === id);
+  if (selected && pendingDetails.has(selected)) {
+    renderLinkDetail(selected, pendingDetails.get(selected));
+    pendingDetails.delete(selected);
+  }
   const previous = selectedLink;
   selectedLink = selected?.dataset.folderId ?? null;
   linksPanel.classList.toggle("show-detail", Boolean(selected));
@@ -1686,14 +1710,30 @@ function leaveLink() {
   else history.replaceState(null, "", location.pathname + location.search);
 }
 
-function navigateLink(id) {
+// Only animate explicit openings. Routine refreshes and tab returns stay still.
+function reveal(element) {
+  if (!element?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  element.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }],
+    { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+}
+
+function navigateLink(id, browserAnimated = false) {
   const item = Array.from(linksList.children).find((entry) => entry.dataset.folderId === (id ?? selectedLink));
   const change = () => {
     if (location.hash !== (id ? "#link/" + id : "")) return;
     showLink(id, true);
   };
-  if (!item || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  transitionLink(item, change, browserAnimated);
+}
+
+function transitionLink(item, change, browserAnimated = false) {
+  if (!item || browserAnimated || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     change();
+    return;
+  }
+  if (!document.startViewTransition) {
+    change();
+    reveal(item);
     return;
   }
   item.classList.add("moving-link");
@@ -1716,13 +1756,13 @@ backToLinks.addEventListener("click", () => {
     navigateLink(null);
   }
 });
-window.addEventListener("popstate", () => {
+window.addEventListener("popstate", (event) => {
   if (location.hash && !location.hash.startsWith("#link/")) return;
   const id = location.hash ? location.hash.slice(6) : null;
   if (id === selectedLink && (linksPanel.hidden || !linksList.querySelector(".moving-link"))) return;
   if (linksPanel.hidden && id) tabFlow.activate(tabs, panels, $("[data-tab=folders]"));
   if (id) syncFolderPolling(true);
-  navigateLink(id);
+  navigateLink(id, event?.hasUAVisualTransition);
 });
 
 
@@ -1763,96 +1803,23 @@ function renderFolderStatus(status) {
     if (!item) {
       item = document.createElement("li");
       item.dataset.folderId = share.folderId;
-      const heading = document.createElement("div");
-      heading.className = "share-heading";
-      const name = document.createElement("h2");
-      const description = document.createElement("p");
-      description.className = "muted";
-      const time = document.createElement("p");
-      time.className = "run-time";
-      const host = document.createElement("p");
-      host.className = "detail-host";
-      const hostLabel = document.createElement("span");
-      hostLabel.className = "tree-role";
-      hostLabel.textContent = "Host";
-      host.append(hostLabel, document.createElement("strong"));
-      const title = document.createElement("h3");
-      title.textContent = "Recipients";
-      title.className = "recipient-heading";
-      heading.append(name, description, time, host);
-      heading.append($("#link-widget").content.querySelector(".folder-icon").cloneNode(true));
-      const recipients = document.createElement("ul");
-      recipients.className = "recipient-list";
-      recipients.setAttribute("aria-label", "Recipients");
-      const actions = document.createElement("div");
-      actions.className = "folder-actions";
-      item.append(heading, title, recipients, actions);
     }
-    const [heading, , recipients, actions] = item.children;
-    heading.children[0].textContent = share.label;
     const cadence = share.linkSettings?.settings.cadence;
     const timing = !cadence ? "Legacy two-way sync" : cadence.mode === "manual" ? "Manual"
       : cadence.mode === "continuous" ? "Continuous" : cadence.intervalMinutes === 60 ? "Every hour"
         : cadence.intervalMinutes === 1440 ? "Every day" : `Every ${cadence.intervalMinutes} minutes`;
     const sourceName = share.endpointRoster?.source.displayName
       ?? (share.incoming ? folderPeerName(status, share.peerId) : ownDeviceName || "This server");
-    heading.children[1].textContent = `${timing}${share.linkSettings?.settings.paused ? " · Paused" : ""}`;
-    heading.children[3].children[1].textContent = sourceName + (share.incoming || sourceName === "This server" ? "" : " · Here");
     const run = share.linkRun;
     const active = run?.phase === "running" || run?.phase === "preparing";
     const nextDue = share.linkSettings?.settings.paused ? null : run?.nextDueAtUnixMs;
-    const time = active ? run.startedAtUnixMs : nextDue ?? run?.endedAtUnixMs;
-    const label = active ? "Started" : nextDue ? "Next run" : "Last run ended";
-    heading.children[2].hidden = !time;
-    heading.children[2].textContent = time ? label + " " + new Date(time).toLocaleString(undefined, {
-      month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
-    }) : "";
+    const runTime = active
+      ? (run.startedAtUnixMs ? "Started " + linkDate.format(run.startedAtUnixMs) : "")
+      : [run?.endedAtUnixMs && (run.phase === "succeeded" ? "Last sync complete · " : "Last run ended ") + linkDate.format(run.endedAtUnixMs),
+        nextDue && "Next run " + linkDate.format(nextDue)].filter(Boolean).join("\n");
     const recipientRows = folderSync.shareRecipients(status, members, folderDeviceId, ownDeviceName);
-    updateLinkCard(item, status, members, share, sourceName, recipientRows, timing, heading.children[2].textContent);
-    const retainedRecipients = new Map(Array.from(recipients.children).map((row) => [row.dataset.recipientKey, row]));
-    for (const [id, row] of retainedRecipients) if (!recipientRows.some((recipient) => recipient.key === id)) row.remove();
-    for (const [recipientIndex, recipient] of recipientRows.entries()) {
-      const member = recipient.member;
-      const view = member === null ? { kind: "info", text: "Receives this link" } : folderSync.shareView(status, member);
-      let row = retainedRecipients.get(recipient.key);
-      if (!row) {
-        row = document.createElement("li");
-        row.dataset.recipientKey = recipient.key;
-        const identity = document.createElement("div");
-        identity.className = "recipient-identity";
-        identity.append(document.createElement("strong"), document.createElement("span"));
-        const controls = document.createElement("div");
-        controls.className = "recipient-actions";
-        row.append(identity, controls);
-      }
-      row.children[0].children[0].textContent = recipient.displayName;
-      const state = row.children[0].children[1];
-      row.dataset.local = String(member?.incoming === true && recipient.displayName !== "This server");
-      state.className = "folder-state";
-      state.dataset.kind = view.kind;
-      state.textContent = view.text;
-      const controls = row.children[1];
-      const memberState = member === null ? "display-only" : JSON.stringify([member.offerId, member.incoming, member.phase, member.expired, view.kind]);
-      if (controls.dataset.state !== memberState) {
-        controls.replaceChildren();
-        if (member !== null) renderFolderActions(controls, status, member, view);
-        controls.dataset.state = memberState;
-      }
-      if (recipients.children[recipientIndex] !== row) recipients.insertBefore(row, recipients.children[recipientIndex] ?? null);
-    }
-    // Preserve typed fields and focus while routine health polling updates text.
-    const actionState = JSON.stringify([
-      folderDeviceId, share.incoming, share.phase, share.expired, share.linkSettings,
-      members.map((member) => member.peerId), status.peers.map((peer) => [peer.peerId, peer.displayName]),
-      savedSettings?.folderId === share.folderId ? savedSettings : null,
-    ]);
-    if (actions.dataset.state !== actionState) {
-      actions.replaceChildren();
-      renderSharedFolderActions(actions, status, share);
-      actions.dataset.state = actionState;
-      delete actions.dataset.runState;
-    }
-    refreshLinkRun(actions, status, share);
+    updateLinkCard(item, status, members, share, sourceName, recipientRows, timing, runTime);
+    pendingDetails.set(item, { status, share, members, sourceName, recipientRows, timing, runTime, savedSettings });
     if (list.children[index] !== item) list.insertBefore(item, list.children[index] ?? null);
   }
   if (status.availability === "available") reconcileLinkPage(visibleIds);
@@ -1866,6 +1833,86 @@ function renderFolderStatus(status) {
         : "No links yet. Choose New link to copy a folder to a paired device."
       : "Links cannot be loaded while folder sync is offline on this server.";
   }
+}
+
+function renderLinkDetail(item, { status, share, members, sourceName, recipientRows, timing, runTime, savedSettings }) {
+  if (!item.querySelector(".share-heading")) {
+    const heading = document.createElement("div");
+    heading.className = "share-heading";
+    const name = document.createElement("h2");
+    const description = document.createElement("p");
+    description.className = "muted";
+    const time = document.createElement("p");
+    time.className = "run-time";
+    const host = document.createElement("p");
+    host.className = "detail-host";
+    const hostLabel = document.createElement("span");
+    hostLabel.className = "tree-role";
+    hostLabel.textContent = "Host";
+    host.append(hostLabel, document.createElement("strong"));
+    const title = document.createElement("h3");
+    title.textContent = "Recipients";
+    title.className = "recipient-heading";
+    heading.append(name, description, time, host);
+    heading.append($("#link-widget").content.querySelector(".folder-icon").cloneNode(true));
+    const recipients = document.createElement("ul");
+    recipients.className = "recipient-list";
+    recipients.setAttribute("aria-label", "Recipients");
+    const actions = document.createElement("div");
+    actions.className = "folder-actions";
+    item.append(heading, title, recipients, actions);
+  }
+  const [, heading, , recipients, actions] = item.children;
+  heading.children[0].textContent = share.label;
+  heading.children[1].textContent = `${timing}${share.linkSettings?.settings.paused ? " · Paused" : ""}`;
+  heading.children[3].children[1].textContent = sourceName + (share.incoming || sourceName === "This server" ? "" : " · Here");
+  heading.children[2].hidden = !runTime;
+  heading.children[2].textContent = runTime;
+  const retainedRecipients = new Map(Array.from(recipients.children).map((row) => [row.dataset.recipientKey, row]));
+  for (const [id, row] of retainedRecipients) if (!recipientRows.some((recipient) => recipient.key === id)) row.remove();
+  for (const [recipientIndex, recipient] of recipientRows.entries()) {
+    const member = recipient.member;
+    const view = member === null ? { kind: "info", text: "Receives this link" } : folderSync.shareView(status, member);
+    let row = retainedRecipients.get(recipient.key);
+    if (!row) {
+      row = document.createElement("li");
+      row.dataset.recipientKey = recipient.key;
+      const identity = document.createElement("div");
+      identity.className = "recipient-identity";
+      identity.append(document.createElement("strong"), document.createElement("span"));
+      const controls = document.createElement("div");
+      controls.className = "recipient-actions";
+      row.append(identity, controls);
+    }
+    row.children[0].children[0].textContent = recipient.displayName;
+    const state = row.children[0].children[1];
+    row.dataset.local = String(member?.incoming === true && recipient.displayName !== "This server");
+    state.className = "folder-state";
+    state.dataset.kind = view.kind;
+    state.textContent = view.text;
+    const controls = row.children[1];
+    const memberState = member === null ? "display-only" : JSON.stringify([member.offerId, member.label, member.incoming, member.phase, member.expired, member.linkPolicy, view.kind]);
+    if (controls.dataset.state !== memberState) {
+      controls.replaceChildren();
+      if (member !== null) renderFolderActions(controls, status, member, view);
+      controls.dataset.state = memberState;
+    }
+    if (recipients.children[recipientIndex] !== row) recipients.insertBefore(row, recipients.children[recipientIndex] ?? null);
+  }
+  // Preserve typed fields and focus while routine health polling updates text.
+  const actionState = JSON.stringify([
+    folderDeviceId, share.offerId, share.label, share.incoming, share.phase, share.expired, share.linkPolicy, share.linkSettings,
+    members.map((member) => member.peerId), status.peers.map((peer) => [peer.peerId, peer.displayName]),
+    savedSettings?.folderId === share.folderId ? savedSettings : null,
+  ]);
+  if (actions.dataset.state !== actionState) {
+    actions.replaceChildren();
+    renderSharedFolderActions(actions, status, share);
+    actions.dataset.state = actionState;
+    delete actions.dataset.runState;
+  }
+  refreshLinkRun(actions, status, share);
+  if (folderController.isMutationLocked()) setFolderMutationLock(true, item);
 }
 
 function renderPendingFolderOffer() {
@@ -1933,8 +1980,18 @@ async function loadFolders(reportError = false) {
 }
 
 function runFailuresWanted(status) {
-  return status.shares.some((share) => share.linkRun !== null && (share.linkRun.phase === "interrupted"
-    || share.linkRun.destinations.some((destination) => destination.result === "failed")));
+  const missing = new Set();
+  for (const { folderId, incoming, linkRun: run } of status.shares) {
+    if (!run) continue;
+    // The endpoint only explains local failures. Retry until this generation has a cause.
+    const role = !incoming && run.phase === "interrupted" ? "source"
+      : run.destinations.some((d) => d.peerId === folderDeviceId && d.result === "failed") ? "destination" : null;
+    const known = runFailures.get(folderId);
+    if (role && (known?.role !== role || known.generation !== run.generation)) {
+      missing.add(folderId + ":" + run.generation + ":" + role);
+    }
+  }
+  return missing;
 }
 
 // Asked only while a link shows a failed or interrupted run. Quiet on
@@ -1942,7 +1999,10 @@ function runFailuresWanted(status) {
 // fails the page keeps showing "Failed" alone, as before.
 async function refreshRunFailures() {
   const status = folderController.current();
-  if (runFailuresRefreshing || !runFailuresAvailable || status === null || !runFailuresWanted(status)) return;
+  if (runFailuresRefreshing || !runFailuresAvailable || status === null) return;
+  const runs = runFailuresWanted(status);
+  if (!runs.size || (missingFailure && Date.now() < missingFailure.retryAt
+    && [...runs].every(id => missingFailure.runs.has(id)))) return;
   runFailuresRefreshing = true;
   const device = folderDeviceId;
   let next;
@@ -1950,12 +2010,15 @@ async function refreshRunFailures() {
     next = folderSync.runFailures((await apiResponse("/api/v1/sync/run-failures", {}, folderSync.readJson)).body);
   } catch (error) {
     // An older server has no such route. Stop asking it for this page.
-    if (error instanceof NodeApiError && error.status === 404) runFailuresAvailable = false;
+    if (folderDeviceId === device && error instanceof NodeApiError && error.status === 404) runFailuresAvailable = false;
     return;
   } finally {
+    // A missing explanation or transient error should not cause a read on every poll.
+    if (folderDeviceId === device) missingFailure = { runs, retryAt: Date.now() + 30_000 };
     runFailuresRefreshing = false;
   }
-  if (folderDeviceId !== device || JSON.stringify([...next]) === JSON.stringify([...runFailures])) return;
+  if (folderDeviceId !== device) return;
+  if (JSON.stringify([...next]) === JSON.stringify([...runFailures])) return;
   runFailures = next;
   const current = folderController.current();
   if (current !== null) renderFolderStatus(current);
@@ -1986,13 +2049,14 @@ function clearFolderSyncAccess() {
   $("[data-peer-count]").textContent = "—";
   folderDeviceId = null;
   $("[data-create-from-devices]").hidden = true;
-  $("[data-open-create]").hidden = false;
+  $("[data-link-commands]").hidden = true;
   $("#folders-panel [data-open-tab=pair]").classList.add("secondary");
   $("[data-offer-preview]").hidden = true;
   $("[data-offer-preview]").textContent = "";
   $("[data-create-link]").open = false;
   runFailures = new Map();
   runFailuresAvailable = true;
+  missingFailure = null;
   folderController.setAccess({ deviceId: null, unlocked: false });
   folderController.setPollingEnabled(false);
   // A locked console can neither refresh nor act on links, so it shows none
@@ -2075,6 +2139,8 @@ let folderRefreshQueued = false;
 
 function pollNetworkPairings() {
   if (networkPairingsRefreshing) return;
+  // Peer confirmation is reconciled by the server on read, even in a hidden tab.
+  if (document.visibilityState !== "visible" && networkPairing?.state === "awaiting_local_confirmation") return;
   networkPairingsRefreshing = true;
   // Nothing to report here: an unanswered poll already raised the connection
   // notice, and the next poll tries again.
@@ -2097,11 +2163,12 @@ function pollFolders(refreshAfterPending = false) {
 }
 
 function renderNetworkPairing(item) {
+  const card = $("[data-network-card]");
+  const reviewing = networkPairing && item && networkPairing.pairingId !== item.pairingId && card.contains(document.activeElement);
   networkPairing = item;
   const review = $("[data-review-pairing]");
   review.hidden = item === null || item.direction !== "incoming" || item.state !== "awaiting_local_confirmation";
   if (!review.hidden) review.textContent = `Pairing request from ${item.peerName} — review code`;
-  const card = $("[data-network-card]");
   if (item === null) {
     const moveFocus = card.contains(document.activeElement);
     card.hidden = true;
@@ -2129,34 +2196,41 @@ function renderNetworkPairing(item) {
   confirm.disabled = !details.awaitingLocalConfirmation;
   cancel.textContent = details.settled ? "Dismiss" : "Cancel pairing";
   card.hidden = false;
-  if (moveFocus) cancel.focus();
+  if (reviewing) $("[data-network-peer]").focus();
+  else if (moveFocus) cancel.focus();
   if (details.settled) stopNetworkPolling(); else startNetworkPolling();
 }
 
 async function refreshNetworkPairings() {
   if (!accessReady) return;
+  const previous = networkPairing;
   const pending = await pairing.network.pending(api);
-  if (networkPairing !== null) {
-    const priorState = networkPairing.state;
-    const updated = pending.find((item) => item.pairingId === networkPairing.pairingId);
-    renderNetworkPairing(updated ?? null);
-    if (updated?.state === "complete" && priorState !== "complete") await loadFolders(false);
-    return;
-  }
-  // An incoming request is the other device asking to pair with this one; it is
-  // the only thing worth surfacing unprompted.
-  const incoming = pending.find((item) => item.direction === "incoming" && item.state !== "failed");
-  if (incoming !== undefined) {
-    renderNetworkPairing(incoming);
-    if (incoming.state === "complete") await loadFolders(false);
-  }
+  // Don't let an older read replace a pairing started, confirmed or dismissed in flight.
+  if (!accessReady || networkPairing !== previous) return;
+  const updated = pending.find((item) => item.pairingId === previous?.pairingId);
+  const active = pending.filter((item) => item.state !== "complete" && item.state !== "failed");
+  const review = active.find((item) => item.direction === "incoming" && item.state === "awaiting_local_confirmation");
+  const completed = pending.find((item) => item.direction === "incoming" && item.state === "complete");
+  const next = active.includes(updated) ? updated : review ?? active[0] ?? updated ?? completed ?? null;
+  if (next || previous) renderNetworkPairing(next);
+  if ((updated ?? next)?.state === "complete" && previous?.state !== "complete") await loadFolders(false);
+}
+
+function focusPairing() {
+  const card = $("[data-network-card]");
+  card.scrollIntoView({ block: "start" });
+  $("[data-network-peer]").focus({ preventScroll: true });
+  reveal(card);
 }
 
 async function startNetworkPairing(candidateAddress) {
   if (!requireUnlocked()) return;
   try {
-    renderNetworkPairing(await pairing.network.start(api, candidateAddress));
-    say("Compare the confirmation code below on both devices before confirming.");
+    const started = await pairing.network.start(api, candidateAddress);
+    if (!accessReady) return;
+    say("");
+    renderNetworkPairing(started);
+    focusPairing();
   } catch (error) { fail(error); }
 }
 
@@ -2434,7 +2508,11 @@ $("[data-create-from-devices]").addEventListener("click", () => {
 });
 $("[data-open-create]").addEventListener("click", () => {
   if (!requireUnlocked()) return;
-  $("[data-create-link]").open = true;
+  const create = $("[data-create-link]");
+  if (!create.open) {
+    create.open = true;
+    reveal(create);
+  }
   const form = $("[data-folder-offer-form]");
   updateOfferPreview();
   $("[data-create-link]").scrollIntoView({ block: "start" });
@@ -2457,7 +2535,11 @@ document.querySelectorAll("[data-tab]").forEach((tab) => {
     }
   });
 });
-document.addEventListener("visibilitychange", () => syncFolderPolling(true));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") linkDate = new Intl.DateTimeFormat(undefined, linkDateOptions);
+  syncFolderPolling(true);
+  if (document.visibilityState === "visible" && networkPoll !== null) pollNetworkPairings();
+});
 setInterval(() => {
   if (folderPollingEligible()) {
     pollFolders();
@@ -2494,8 +2576,7 @@ $("[data-copy-address]").addEventListener("click", async () => {
 });
 $("[data-review-pairing]").addEventListener("click", () => {
   $("[data-tab=pair]").click();
-  $("[data-network-card]").scrollIntoView({ block: "start" });
-  $("[data-network-confirm]").focus();
+  focusPairing();
 });
 
 $("[data-network-manual]").addEventListener("submit", async (event) => {
@@ -2508,16 +2589,31 @@ $("[data-network-manual]").addEventListener("submit", async (event) => {
   finally { button.disabled = false; button.textContent = "Send pairing request"; }
 });
 
+// A poll can switch requests between pointer down and up. Do not transfer the click.
+let pressedPairingId = null;
+const pairingCard = $("[data-network-card]");
+pairingCard.addEventListener("pointerdown", () => { pressedPairingId = networkPairing?.pairingId; });
+pairingCard.addEventListener("click", (event) => {
+  if (event.detail && pressedPairingId !== null && pressedPairingId !== networkPairing?.pairingId) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  pressedPairingId = null;
+}, true);
+
 $("[data-network-confirm]").addEventListener("click", async () => {
   if (networkPairing === null || !requireUnlocked()) return;
+  const request = networkPairing;
   try {
-    const confirmed = await pairing.network.confirm(api, networkPairing);
+    const confirmed = await pairing.network.confirm(api, request);
+    if (!accessReady || networkPairing?.pairingId !== request.pairingId || networkPairing.state !== request.state) return;
+    say("");
     renderNetworkPairing(confirmed);
+    focusPairing();
     if (confirmed.state === "complete") await loadFolders(false);
-    say(confirmed.state === "complete"
-      ? "Device paired. You can now add it to a one-way link."
-      : "Confirmed here. Waiting for the other device.");
-  } catch (error) { fail(error); }
+  } catch (error) {
+    if (accessReady && networkPairing?.pairingId === request.pairingId && networkPairing.state === request.state) fail(error);
+  }
 });
 
 $("[data-network-cancel]").addEventListener("click", async () => {
@@ -2526,10 +2622,12 @@ $("[data-network-cancel]").addEventListener("click", async () => {
   const settled = networkPairing.state === "complete" || networkPairing.state === "failed";
   try {
     await pairing.network.dismiss(api, pairingId);
+    if (!accessReady || networkPairing?.pairingId !== pairingId) return;
     renderNetworkPairing(null);
     say(settled ? "Pairing request dismissed." : "Pairing request cancelled. Nothing was trusted.");
+  } catch (error) {
+    if (accessReady && networkPairing?.pairingId === pairingId) fail(error);
   }
-  catch (error) { fail(error); }
 });
 
 $("[data-settings-export]").addEventListener("click", async () => {

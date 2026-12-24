@@ -29,7 +29,7 @@ The current deployment uses Atmos as the source of Music, with Waypoint and Atla
 
 ## Brand Commitments
 
-Use the Covalent wordmark and interlocking rings on a cobalt tile. Keep Links, Devices and Settings visible as horizontal tabs, including on phones.
+Use the Covalent wordmark and interlocking glass rings on a muted slate-blue tile. Keep Links, Devices and Settings visible as horizontal tabs, including on phones.
 
 ## Product Principles
 

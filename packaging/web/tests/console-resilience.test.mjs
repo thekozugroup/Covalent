@@ -383,12 +383,18 @@ test("background refreshes never overlap themselves and slow actions cannot be s
   const calls = [];
   const settleLater = [];
   const pending = () => new Promise((resolve) => { settleLater.push(resolve); });
-  const { pollFolders, pollNetworkPairings } = new Function("loadFolders", "refreshNetworkPairings", "folderPollingEligible",
+  const document = { visibilityState: "visible" };
+  const networkPairing = { state: "awaiting_local_confirmation" };
+  const { pollFolders, pollNetworkPairings } = new Function("loadFolders", "refreshNetworkPairings", "folderPollingEligible", "document", "networkPairing",
     `${poll}\nreturn { pollFolders, pollNetworkPairings };`)(
     () => { calls.push("links"); return pending(); },
     () => { calls.push("pairings"); return pending(); },
-    () => true,
+    () => true, document, networkPairing,
   );
+  document.visibilityState = "hidden";
+  pollNetworkPairings();
+  assert.equal(calls.length, 0);
+  networkPairing.state = "awaiting_peer_confirmation";
   pollFolders();
   pollFolders();
   pollNetworkPairings();

@@ -3,13 +3,15 @@ import { readFileSync } from "node:fs";
 
 const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
 const consoleHTML = read("../index.html");
-function fragment(pattern) {
-  const match = pattern.exec(consoleHTML);
+function fragment(pattern, source = consoleHTML) {
+  const match = pattern.exec(source);
   if (!match) throw new Error("Update the kit for the new console markup: " + pattern);
   return match[1];
 }
 
+const app = read("../app.js");
 const parts = {
+  motion: fragment(/(function reveal\([^]*?\n\})/, app) + "\n" + fragment(/(function transitionLink\([^]*?\n\})/, app),
   styles: read("../app.css"),
   tabs: fragment(/(<nav role="tablist"[\s\S]*?<\/nav>)/),
   navigation: read("../tab-flow.js"),

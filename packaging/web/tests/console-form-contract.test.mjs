@@ -321,12 +321,12 @@ test("sender and receiver Settings buttons open editable shared controls and rem
       shell.querySelector = () => content;
       return shell;
     };
-    const render = new Function("document", "$", "expandedLinkSettings", "folderController", "cadenceControls", "cadenceValue", "runFolderMutation", "folderSync",
+    const render = new Function("document", "$", "expandedLinkSettings", "folderController", "cadenceControls", "cadenceValue", "runFolderMutation", "folderSync", "reveal",
       `return (container, status, share) => {${body}};`)(
       { createElement: element }, () => ({ content: { firstElementChild: { cloneNode: card } } }), expanded,
       { isMutationLocked: () => false, updateLinkSettings: (id, settings) => submitted.push({ id, settings }) },
       () => ({ cadenceLabel: element(), intervalLabel: element(), cadence: { value: "scheduled" }, interval: { value: "60" } }),
-      (mode, interval) => ({ mode, intervalMinutes: Number(interval) }), (action) => action(), {},
+      (mode, interval) => ({ mode, intervalMinutes: Number(interval) }), (action) => action(), {}, () => {},
     );
     const share = { incoming, offerId: "offer", folderId: "shared-link", label: "Music", linkSettings: {
       confirmed: true, pendingChange: null, conflictedChange: null,
@@ -440,7 +440,7 @@ test("polling errors and busy feedback reveal a previously hidden healthy status
 test("transfer polling updates run details while retaining settings drafts, recipient selection, and focus", async () => {
   const app = await source("app.js");
   const element = () => ({
-    children: [], dataset: {}, className: "", parent: null,
+    children: [], dataset: {}, className: "", parent: null, classList: { toggle() {} },
     append(...items) { for (const item of items) { item.parent = this; this.children.push(item); } },
     setAttribute() {},
     replaceChildren() { this.children = []; },
@@ -451,6 +451,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
       this.children.splice(reference === null ? this.children.length : this.children.indexOf(reference), 0, item);
     },
     querySelector(selector) {
+      if (selector === ".share-heading") return this.children.find((item) => item.className === "share-heading");
       return this.children.find((item) => selector === ".link-run"
         ? item.className === "link-run" : Object.hasOwn(item.dataset, "linkRunButton")) ?? null;
     },
@@ -462,11 +463,15 @@ test("transfer polling updates run details while retaining settings drafts, reci
   let runRenders = 0;
   const context = {
     document, folderDeviceId: "atmos", expandedLinkSettings: new Set(),
+    pendingDetails: new WeakMap(), linkDate: new Intl.DateTimeFormat(), linksList: list,
+    selectedLink: null, linksPanel: element(), backToLinks: element(),
     $: (selector) => { if (!nodes.has(selector)) nodes.set(selector, element()); return nodes.get(selector); },
     folderSync: { statusSummary: () => ({ kind: "ready", text: "Ready" }), groupShares: (shares) => [shares], shareRecipients: require("../folder-sync-flow.js").shareRecipients, shareView: () => ({ kind: "ready", text: "Ready" }) },
-    folderController: { pendingLinkSettings: () => null, pendingRun: () => null },
+    folderController: { isMutationLocked: () => false, pendingLinkSettings: () => null, pendingRun: () => null },
     runFailures: new Map(),
-    renderFolderPeers() {}, renderPairedDevices() {}, updateLinkCard() {}, reconcileLinkPage() {}, renderFolderError: assert.fail,
+    renderFolderPeers() {}, renderPairedDevices() {}, renderFolderError: assert.fail,
+    updateLinkCard(item) { if (!item.children.length) item.append(element()); },
+    reconcileLinkPage() { if (context.selectedLink) context.showLink(context.selectedLink); },
     folderPeerName: () => "Waypoint", firstLinkMember: () => true, renderFolderActions() {},
     renderSharedFolderActions(container) {
       controlRenders += 1;
@@ -481,7 +486,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
       container.append(button, details);
     },
   };
-  for (const name of ["refreshLinkRun", "renderFolderStatus"]) {
+  for (const name of ["refreshLinkRun", "renderFolderStatus", "renderLinkDetail", "showLink"]) {
     const definition = new RegExp(`function ${name}\\([^]*?\\n\\}`).exec(app)?.[0];
     assert.ok(definition);
     runInNewContext(definition, context);
@@ -490,11 +495,13 @@ test("transfer polling updates run details while retaining settings drafts, reci
     linkSettings: { confirmed: true, settings: { cadence: { mode: "scheduled", intervalMinutes: 60 }, paused: false } }, linkRun: { phase: null, generation: 0 } };
   const status = { availability: "available", shares: [share], peers: [{ peerId: "waypoint", displayName: "Waypoint" }], issue: null };
   context.renderFolderStatus(status);
-  assert.equal(list.children[0].children[0].children[3].children[1].textContent, "This server");
+  assert.equal(controlRenders, 0, "overview skips unvisited controls");
+  context.showLink("music");
+  assert.equal(list.children[0].children[1].children[3].children[1].textContent, "This server");
   nodes.get("[data-device-name]").dataset.name = "Atmos";
   context.renderFolderStatus(status);
-  assert.equal(list.children[0].children[0].children[1].textContent, "Every hour");
-  const controls = list.children[0].children[3];
+  assert.equal(list.children[0].children[1].children[1].textContent, "Every hour");
+  const controls = list.children[0].children[4];
   const [settings, recipient] = controls.children;
   settings.value = "120";
   recipient.value = "atlas";
@@ -509,6 +516,18 @@ test("transfer polling updates run details while retaining settings drafts, reci
   assert.equal(document.activeElement, settings);
   assert.equal(controls.querySelector(".link-run").textContent, "running");
   assert.equal(controls.querySelector(".link-run").open, true);
+  context.showLink(null);
+  const incomplete = { ...share, linkRun: { generation: 1, phase: "incomplete", endedAtUnixMs: 3000, nextDueAtUnixMs: 4000 } };
+  context.renderFolderStatus({ ...status, shares: [incomplete] });
+  controls.querySelector(".link-run").open = false;
+  context.showLink("music");
+  assert.equal(controls.querySelector(".link-run").open, true);
+  assert.match(list.children[0].children[1].children[2].textContent, /Last run ended .*\nNext run /);
+  controls.querySelector(".link-run").open = false;
+  context.runFailures.set("music", { generation: 1, code: "network" });
+  context.renderFolderStatus({ ...status, shares: [incomplete] });
+  assert.equal(controls.querySelector(".link-run").open, false, "a late cause preserves a manual collapse");
+  assert.equal(settings.value, "120");
   context.expandedLinkSettings.add("retired");
   const retired = element();
   retired.dataset.folderId = "retired";
@@ -518,12 +537,12 @@ test("transfer polling updates run details while retaining settings drafts, reci
   const paused = { ...share, linkSettings: { ...share.linkSettings, settings: { ...share.linkSettings.settings, paused: true } },
     linkRun: { ...share.linkRun, nextDueAtUnixMs: 5000 } };
   context.renderFolderStatus({ ...status, shares: [paused] });
-  assert.equal(list.children[0].children[0].children[2].hidden, true, "paused links have no next run");
+  assert.equal(list.children[0].children[1].children[2].hidden, true, "paused links have no next run");
   const incoming = { ...status, shares: [{ ...share, incoming: true }] };
   for (const ownName of ["Atlas", "Waypoint", undefined]) {
     nodes.get("[data-device-name]").dataset.name = ownName;
     context.renderFolderStatus(incoming);
-    const recipientName = list.children[0].children[2].children[0].children[0].children[0].textContent;
+    const recipientName = list.children[0].children[3].children[0].children[0].children[0].textContent;
     assert.equal(recipientName, ownName ?? "This server");
   }
   const roster = { revision: 1, label: "Music", source: { deviceId: "atmos", displayName: "Atmos" }, destinations: [
@@ -540,7 +559,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
       ? roster.destinations.map((destination) => ({ ...share, endpointRoster: roster, label: "My music", peerId: destination.deviceId, offerId: destination.deviceId + "-offer" }))
       : [{ ...share, endpointRoster: roster, label: "My music", incoming: true, peerId: "atmos", offerId: ownId + "-offer" }];
     context.renderFolderStatus({ ...status, shares });
-    const card = list.children[0];
+    const card = { children: list.children[0].children.slice(1) };
     assert.equal(card.children[0].children[0].textContent, "My music", "keep the locally resolved share alias");
     assert.equal(card.children[0].children[3].children[1].textContent, ownId === "atmos" ? "Atmos · Here" : "Atmos");
     const rows = card.children[2].children;
@@ -575,6 +594,8 @@ test("link cards distinguish partial errors, paused links and local completion",
   assert.equal(state("waiting"), "Awaiting completion");
   link.linkRun.destinations.push({ peerId: "receiver", result: "succeeded" });
   assert.equal(state("ready"), "Copied here");
+  link.linkRun.phase = "incomplete";
+  assert.equal(state("ready"), "Partial sync · needs attention");
   link.phase = "paused";
   assert.equal(state("paused"), "Paused");
 });

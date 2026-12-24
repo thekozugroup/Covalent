@@ -347,7 +347,7 @@ manual one-time address path; Tailscale does not enumerate devices for the app.
 
 ## Docker/Unraid web console
 
-Open the [console UI kit](../../DESIGN.md) to try light and dark themes, link states, controls and feedback with sample data.
+Open the [console UI kit](../../DESIGN.md) to try light and dark themes, link states, controls and feedback with sample data. See the [console audit](console-audit.md) for performance measurements and the remaining engine checks.
 
 ### File sync journey
 
@@ -360,13 +360,13 @@ Start on the server that holds the original files. Each recipient chooses a loca
 | Choose a folder | Which direction will files move? | **New link** opens above existing links. Choose a recipient, name the link and check the mounted path. A preview names the source, path and recipient before sending. |
 | Set timing | When will the copy run? | Choose **Manual**, **Scheduled** or **Continuous**. Scheduled reveals the interval. Deletion and Android options stay in a separate disclosure. |
 | Accept | Why haven’t files arrived yet? | After **Send invitation**, open Links on the recipient and accept with a destination folder. For another copy of the same folder, choose **Add recipient** on the original link. |
-| Verify | Did each device finish? | Open a link card to see each recipient’s status. A finished recipient can stop its worker while another is pending. The time above the list identifies the current start, next scheduled run or last finish. |
-| Recover | What should I check first? | Expand transfer details. Check source connectivity for a pending recipient. For a saved-state error, verify the original mount before retrying. A changed filesystem identity may require an administrator to verify the files and repair the folder binding. |
+| Verify | Did each device finish? | Open a link card to see each recipient’s status. A finished recipient can stop its worker while another is pending. An active link shows when it started. After it finishes, check the outcome and time alongside the next scheduled run, if available. |
+| Recover | What should I check first? | Transfer details open when a new run fails or is interrupted. Check source connectivity for a pending recipient. For a saved-state error, verify the original mount before retrying. A changed filesystem identity may require an administrator to verify the files and repair the folder binding. |
 
 ### Usability checks
 
-- **Overview and details.** Follow the line from Host to Recipients. “Here” identifies this server. Larger groups show two names and the remaining count. The card shows the start, next run or last finish when a time is available. Open the card for the full roster, timing, actions and transfer details. All links or browser Back returns focus to the card.
-- **First use.** After pairing, start a link from Devices without searching for the next tab. After pairing completes, verify that the code and expiry are gone. Cancel and reopen the new link form. Verify the draft survives a status refresh and the direction preview follows the selected device.
+- **Overview and details.** Follow the line from Host to Recipients. “Here” identifies this server. Larger groups show two names and the remaining count. A paused link omits its next run. Open the card for the full roster, timing, actions and transfer details. All links or browser Back returns focus to the card.
+- **First use.** After pairing, start a link from Devices without searching for the next tab. Reload during a pairing and verify the same code returns. When another request takes its place, check that focus moves from Confirm to the new device’s name. After pairing completes, verify that the code and expiry are gone. Cancel and reopen the new link form. Verify the draft survives a status refresh and the direction preview follows the selected device.
 - **Returning users.** On Links, compare two recipients with different results. Check that a successful copy stays visible while the other waits. Confirm that polling preserves expanded details, input focus and pending choices.
 - **Recovery.** Distinguish a service outage from a scheduled link at rest. Check an unanswered request, a rejected change and an expired invitation. Confirm that retrying an unconfirmed request reuses its identity.
 - **Removal.** Read the device-specific confirmation, cancel it and verify that focus returns to the initiating control. Removing a recipient stops future transfers and keeps existing copies.

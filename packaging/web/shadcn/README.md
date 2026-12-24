@@ -26,11 +26,16 @@ Edit the rings and glass material in Apple's Icon Composer using packaging/web/C
 From packaging/web, export both macOS renditions before regenerating the HTML.
 
 ```sh
-xcrun ictool Covalent.icon --export-image --platform macOS --rendition Default --width 80 --height 80 --scale 1 --output-file icon.png
-xcrun ictool Covalent.icon --export-image --platform macOS --rendition Default --width 256 --height 256 --scale 1 --output-file ../unraid/icon.png
+ictool="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"
+[ -x "$ictool" ] || ictool="/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
+"$ictool" Covalent.icon --export-image --platform macOS --rendition Default --width 80 --height 80 --scale 1 --output-file icon.png
+magick mogrify -depth 8 icon.png
+"$ictool" Covalent.icon --export-image --platform macOS --rendition Default --width 256 --height 256 --scale 1 --output-file ../unraid/icon.png
 ```
 
-The navigation and refresh icons are genuine `lucide-react` 1.47.0 components,
+The Mac target uses the layered document directly. The console uses an 8-bit PNG to keep its embedded favicon and header small. After publishing a new Unraid PNG, pin the template to the commit containing that file.
+
+The navigation, folder and refresh icons are genuine `lucide-react` 1.47.0 components,
 rendered into inline SVG at build time. The pinned dependency and lockfile make
 regeneration reproducible; the generated page includes the upstream ISC/MIT
 notices retained in `LUCIDE-LICENSE`. Icons are decorative inside named buttons.

@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Link, MonitorSmartphone, RefreshCw, Settings2 } from "lucide-react";
+import { Folder, Link, MonitorSmartphone, RefreshCw, Settings2 } from "lucide-react";
 import { readFile, writeFile } from "node:fs/promises";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "./card.mjs";
 
@@ -31,6 +31,7 @@ updated = updated.replace(/<!-- shadcn:tabs:start -->[\s\S]*?<!-- shadcn:tabs:en
 Lucide icons:
 ${iconLicense.replace(/^---$/gm, "")}-->\n      ${tabs}\n      <!-- shadcn:tabs:end -->`);
 updated = updated.replace(/(<button[^>]*data-refresh[^>]*>)[\s\S]*?(<\/button>)/, `$1${renderToStaticMarkup(icon(RefreshCw, 18))}$2`);
+updated = updated.replace(/(<span class="folder-icon"[^>]*>)[\s\S]*?(<\/span>)/, '$1' + renderToStaticMarkup(icon(Folder, 30)) + '$2');
 updated = updated.replace(/<link rel="icon" [^>]*>/, '<link rel="icon" type="image/png" href="' + iconUrl + '" />');
 updated = updated.replace(/<img class="app-icon" [^>]*>/, '<img class="app-icon" width="36" height="36" alt="" src="' + iconUrl + '" />');
 if (!updated.includes('role="tablist"') || !updated.includes(iconUrl)) throw new Error("Missing navigation or icon");

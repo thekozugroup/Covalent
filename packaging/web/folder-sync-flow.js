@@ -541,19 +541,19 @@
     if (share.phase !== "ready" || !settings?.confirmed || settings.settings.paused
       || (settings.settings.cadence?.mode ?? "continuous") === "continuous" || run == null
       || run.phase === "preparing") return null;
-    if (run.phase === "running") {
+    if (run.phase === "running" || (run.phase === "incomplete" && run.pendingRequest === null)) {
       // An incoming link reports only the local result. Its worker can finish first.
       const destination = share.incoming
         ? (run.destinations.length === 1 ? run.destinations[0] : null)
         : run.destinations.find((item) => item.peerId === share.peerId);
-      if (!destination || destination.result === "pending") return null;
-      return destination.result === "succeeded"
+      if (run.phase === "running" && (!destination || destination.result === "pending")) return null;
+      return destination?.result === "succeeded"
         ? Object.freeze({ kind: "ready", text: "Completed" })
         : Object.freeze({ kind: "attention", text: "Transfer incomplete. Check transfer details." });
     }
     if (run.pendingRequest !== null) return Object.freeze({ kind: "waiting", text: "Run requested. Waiting for the source." });
-    if (run.phase === "succeeded") return Object.freeze({ kind: "ready", text: "Last sync completed" });
-    if (["incomplete", "interrupted", "cancelled"].includes(run.phase)) {
+    if (run.phase === "succeeded") return Object.freeze({ kind: "ready", text: "Last sync complete" });
+    if (["interrupted", "cancelled"].includes(run.phase)) {
       return Object.freeze({ kind: "attention", text: "The last run did not finish. Check each recipient below." });
     }
     return settings.settings.cadence.mode === "manual"

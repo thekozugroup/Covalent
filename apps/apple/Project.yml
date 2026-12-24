@@ -22,6 +22,9 @@ targets:
     sources:
       - path: Sources/CovalentShared
       - path: Sources/CovalentMac
+      - path: ../../packaging/web/Covalent.icon
+        type: file
+        buildPhase: resources
     dependencies:
       - package: ZIPFoundation
         product: ZIPFoundation
@@ -48,6 +51,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: life.michaelwong.covalent.macos
         PRODUCT_NAME: Covalent
+        ASSETCATALOG_COMPILER_APPICON_NAME: Covalent
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO

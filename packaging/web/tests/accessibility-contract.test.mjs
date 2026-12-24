@@ -223,12 +223,12 @@ test("keyboard focus is visible everywhere, including the tab panels", async () 
   const ring = /([^{}]*:focus-visible[^{}]*)\{\s*outline:3px solid var\(--accent\); outline-offset:3px;\s*\}/.exec(css);
   assert.ok(ring, "the focus ring is a 3px accent outline with a 3px offset");
   const covered = ring[1].split(",").map((selector) => selector.trim());
-  for (const selector of ['button:not([role="tab"])', "input", "textarea", "select", "summary", "a", '[role="tabpanel"]']) {
+  for (const selector of ['button:not([role="tab"])', "input", "textarea", "select", "summary", "a", "[data-network-peer]", '[role="tabpanel"]']) {
     assert.ok(covered.includes(`${selector}:focus-visible`), `${selector} has no focus ring`);
   }
-  // Everything the page makes focusable is one of those. The three panels are
-  // focusable so their content can be reached; nothing else carries a tabindex.
+  // Move focus to the peer name before the code, without adding a tab stop.
+  assert.match(html, /<h3 data-network-peer tabindex="-1">/);
   const focusable = [...html.matchAll(/<([a-z0-9]+)\b[^>]*\stabindex="(-?\d+)"/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(focusable)].sort(), ["button", "section"]);
+  assert.deepEqual([...new Set(focusable)].sort(), ["button", "h3", "section"]);
   assert.equal([...html.matchAll(/<section\b[^>]*role="tabpanel"[^>]*tabindex="0"/g)].length, 3);
 });
