@@ -289,6 +289,16 @@ test("Manual and Scheduled render Run Now while Continuous only renders its stat
     assert.deepEqual(buttons.map((item) => item.label), mode === "continuous" ? [] : ["Run Now"]);
     assert.equal(buttons.some((item) => item.disabled), false);
   }
+  for (const [phase, label] of [["preparing", "Preparing…"], ["running", "Syncing…"]]) {
+    const container = element();
+    render(container, {}, {
+      folderId: "folder",
+      linkSettings: { confirmed: true, settings: { cadence: { mode: "manual" }, paused: false } },
+      linkRun: { phase, pendingRequest: null, rejectedRequest: null, nextDueAtUnixMs: null, destinations: [] },
+    });
+    assert.equal(container.children[0].label, label);
+    assert.equal(container.children[0].disabled, true);
+  }
 });
 
 test("sender and receiver Settings buttons open editable shared controls and remain open after refresh", async () => {
@@ -480,7 +490,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
     linkSettings: { confirmed: true, settings: { cadence: { mode: "scheduled", intervalMinutes: 60 }, paused: false } }, linkRun: { phase: null, generation: 0 } };
   const status = { availability: "available", shares: [share], peers: [{ peerId: "waypoint", displayName: "Waypoint" }], issue: null };
   context.renderFolderStatus(status);
-  assert.equal(list.children[0].children[0].children[3].textContent, "This server");
+  assert.equal(list.children[0].children[0].children[3].children[1].textContent, "This server");
   nodes.get("[data-device-name]").dataset.name = "Atmos";
   context.renderFolderStatus(status);
   assert.equal(list.children[0].children[0].children[1].textContent, "Every hour");
@@ -532,7 +542,7 @@ test("transfer polling updates run details while retaining settings drafts, reci
     context.renderFolderStatus({ ...status, shares });
     const card = list.children[0];
     assert.equal(card.children[0].children[0].textContent, "My music", "keep the locally resolved share alias");
-    assert.equal(card.children[0].children[3].textContent, ownId === "atmos" ? "Atmos · Here" : "Atmos");
+    assert.equal(card.children[0].children[3].children[1].textContent, ownId === "atmos" ? "Atmos · Here" : "Atmos");
     const rows = card.children[2].children;
     assert.deepEqual(rows.map((row) => row.children[0].children[0].textContent), ["Waypoint", "Atlas"]);
     for (const [index, row] of rows.entries()) {

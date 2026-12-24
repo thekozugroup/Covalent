@@ -1074,13 +1074,17 @@ function renderLinkRun(container, status, share) {
   let saved = null;
   try { saved = folderController.pendingRun(); }
   catch (error) { renderFolderError(error); }
-  const button = folderActionButton(saved?.folderId === share.folderId ? "Retry Run Now" : "Run Now", () => {
+  const label = run.pendingRequest !== null ? "Run requested"
+    : run.phase === "preparing" ? "Preparing…"
+    : run.phase === "running" ? "Syncing…"
+    : saved?.folderId === share.folderId ? "Retry Run Now" : "Run Now";
+  const button = folderActionButton(label, () => {
     void runFolderMutation(
       () => saved?.folderId === share.folderId ? folderController.retryPendingRun() : folderController.runNow(share.folderId),
       "Run Now requested. Link status shows progress for every recipient.",
     );
   });
-  button.dataset.linkRunButton = "";
+  button.dataset.linkRunButton = active ? "active" : "idle";
   button.disabled = button.disabled || active || share.linkSettings.settings.paused
     || (saved !== null && saved.folderId !== share.folderId);
   container.prepend(button);
@@ -1561,9 +1565,7 @@ function renderPairedDevices(status) {
     const [details, update, form] = item.children;
     const [name, address] = details.children;
     name.textContent = peer.displayName;
-    address.textContent = peer.address === null
-      ? " — Address not available"
-      : ` — ${peer.address}`;
+    address.textContent = peer.address ?? "Address not available";
     update.hidden = peer.address === null;
     if (peer.address === null) {
       form.hidden = true;
@@ -1613,7 +1615,7 @@ function linkState(status, share, members) {
   return views.some((view) => view.kind === "waiting") ? "Waiting" : "Ready";
 }
 
-function updateLinkCard(item, status, members, share, source, rows, timing) {
+function updateLinkCard(item, status, members, share, source, rows, timing, runTime) {
   let card = item.querySelector(".link-widget");
   if (!card) {
     card = $("#link-widget").content.firstElementChild.cloneNode(true);
@@ -1622,26 +1624,30 @@ function updateLinkCard(item, status, members, share, source, rows, timing) {
   const state = linkState(status, share, members);
   const localHost = !share.incoming && source !== "This server";
   const devices = rows.map((row) => [row.displayName, row.key === folderDeviceId || row.member?.incoming === true]);
-  const signature = JSON.stringify([share.label, source, localHost, devices, state, timing]);
+  const signature = JSON.stringify([share.label, source, localHost, devices, state, timing, runTime]);
   if (card.dataset.snapshot === signature) return;
   card.dataset.snapshot = signature;
-  const host = source + (localHost ? " · Here" : "");
-  const names = devices.map(([name, local]) => name + (local && name !== "This server" ? " · Here" : ""));
+  function labelDevice(node, name, local) {
+    node.textContent = name;
+    if (local && name !== "This server") {
+      const here = document.createElement("small");
+      here.textContent = "Here";
+      node.append(here);
+    }
+    return node;
+  }
   card.querySelector(".widget-name").textContent = share.label;
   card.querySelector(".widget-state").textContent = state;
   card.querySelector(".widget-cadence").textContent = timing;
+  card.querySelector(".widget-time").textContent = runTime;
   card.dataset.state = state;
-  card.querySelector(".tree-host span").textContent = host;
+  labelDevice(card.querySelector(".tree-host"), source, localHost);
   const branches = card.querySelector(".tree-branches");
   const localIndex = devices.findIndex(([, local]) => local);
-  const visible = names.length > 3
-    ? [names[0], names[localIndex > 1 ? localIndex : 1], "+" + (names.length - 2) + " more"]
-    : names;
-  branches.replaceChildren(...visible.map((name) => {
-    const node = document.createElement("span");
-    node.textContent = name;
-    return node;
-  }));
+  const visible = devices.length > 3
+    ? [devices[0], devices[localIndex > 1 ? localIndex : 1], ["+" + (devices.length - 2) + " more", false]]
+    : devices;
+  branches.replaceChildren(...visible.map(([name, local]) => labelDevice(document.createElement("span"), name, local)));
 }
 
 function showLink(id, focus = false) {
@@ -1738,7 +1744,9 @@ function renderFolderStatus(status) {
   const list = $("[data-folders-list]");
   const visibleShares = status.shares.filter((share) => share.phase !== "removed" || share.remoteRemovalPending);
   const visibleIds = new Set(visibleShares.map((share) => share.folderId));
-  $("[data-link-count]").textContent = String(visibleIds.size);
+  const count = $("[data-link-count]");
+  count.hidden = visibleIds.size < 2;
+  count.textContent = String(visibleIds.size);
   let savedSettings = null;
   try { savedSettings = folderController.pendingLinkSettings(); }
   catch (error) { renderFolderError(error); }
@@ -1764,6 +1772,10 @@ function renderFolderStatus(status) {
       time.className = "run-time";
       const host = document.createElement("p");
       host.className = "detail-host";
+      const hostLabel = document.createElement("span");
+      hostLabel.className = "tree-role";
+      hostLabel.textContent = "Host";
+      host.append(hostLabel, document.createElement("strong"));
       const title = document.createElement("h3");
       title.textContent = "Recipients";
       title.className = "recipient-heading";
@@ -1785,7 +1797,7 @@ function renderFolderStatus(status) {
     const sourceName = share.endpointRoster?.source.displayName
       ?? (share.incoming ? folderPeerName(status, share.peerId) : ownDeviceName || "This server");
     heading.children[1].textContent = `${timing}${share.linkSettings?.settings.paused ? " · Paused" : ""}`;
-    heading.children[3].textContent = sourceName + (share.incoming || sourceName === "This server" ? "" : " · Here");
+    heading.children[3].children[1].textContent = sourceName + (share.incoming || sourceName === "This server" ? "" : " · Here");
     const run = share.linkRun;
     const active = run?.phase === "running" || run?.phase === "preparing";
     const nextDue = share.linkSettings?.settings.paused ? null : run?.nextDueAtUnixMs;
@@ -1796,7 +1808,7 @@ function renderFolderStatus(status) {
       month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
     }) : "";
     const recipientRows = folderSync.shareRecipients(status, members, folderDeviceId, ownDeviceName);
-    updateLinkCard(item, status, members, share, sourceName, recipientRows, timing);
+    updateLinkCard(item, status, members, share, sourceName, recipientRows, timing, heading.children[2].textContent);
     const retainedRecipients = new Map(Array.from(recipients.children).map((row) => [row.dataset.recipientKey, row]));
     for (const [id, row] of retainedRecipients) if (!recipientRows.some((recipient) => recipient.key === id)) row.remove();
     for (const [recipientIndex, recipient] of recipientRows.entries()) {
@@ -1970,7 +1982,7 @@ function clearFolderSyncAccess() {
   folderRefreshQueued = false;
   expandedLinkSettings.clear();
   leaveLink();
-  $("[data-link-count]").textContent = "—";
+  $("[data-link-count]").hidden = true;
   $("[data-peer-count]").textContent = "—";
   folderDeviceId = null;
   $("[data-create-from-devices]").hidden = true;
@@ -2091,7 +2103,9 @@ function renderNetworkPairing(item) {
   if (!review.hidden) review.textContent = `Pairing request from ${item.peerName} — review code`;
   const card = $("[data-network-card]");
   if (item === null) {
+    const moveFocus = card.contains(document.activeElement);
     card.hidden = true;
+    if (moveFocus) $("#network-pair-address").focus();
     stopNetworkPolling();
     return;
   }
@@ -2099,18 +2113,23 @@ function renderNetworkPairing(item) {
   $("[data-network-peer]").textContent = details.peerName;
   $("[data-network-direction]").textContent = details.direction;
   const code = $("[data-network-code]");
-  code.textContent = details.code;
-  // Read the groups apart rather than as one long number, matching the Android
-  // pairing card. The visible text keeps its hyphens.
-  code.setAttribute("aria-label", `Confirmation code ${details.spokenCode}`);
-  $("[data-network-expires]").textContent = relativeExpiry(details.expiresAtUnixMs);
+  $("[data-network-comparison]").hidden = details.settled;
+  code.textContent = details.settled ? "" : details.code;
+  // Screen readers need a space between groups in the visible hyphenated code.
+  code.setAttribute("aria-label", details.settled ? "" : `Confirmation code ${details.spokenCode}`);
+  $("[data-network-expires]").textContent = details.settled ? "" : relativeExpiry(details.expiresAtUnixMs);
   const failureCopy = details.failureCode !== null && Object.hasOwn(errorCopy.CATALOG, details.failureCode)
     ? ` ${errorCopy.CATALOG[details.failureCode][0]}`
     : "";
   $("[data-network-state]").textContent = `${details.stateCopy}${failureCopy}`;
-  $("[data-network-confirm]").disabled = !details.awaitingLocalConfirmation;
-  $("[data-network-cancel]").textContent = details.settled ? "Dismiss" : "Cancel pairing";
+  const confirm = $("[data-network-confirm]");
+  const cancel = $("[data-network-cancel]");
+  const moveFocus = document.activeElement === confirm && !details.awaitingLocalConfirmation;
+  confirm.hidden = details.settled;
+  confirm.disabled = !details.awaitingLocalConfirmation;
+  cancel.textContent = details.settled ? "Dismiss" : "Cancel pairing";
   card.hidden = false;
+  if (moveFocus) cancel.focus();
   if (details.settled) stopNetworkPolling(); else startNetworkPolling();
 }
 

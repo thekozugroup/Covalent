@@ -347,6 +347,8 @@ manual one-time address path; Tailscale does not enumerate devices for the app.
 
 ## Docker/Unraid web console
 
+Open the [console UI kit](../../DESIGN.md) to try light and dark themes, link states, controls and feedback with sample data.
+
 ### File sync journey
 
 Start on the server that holds the original files. Each recipient chooses a local folder for its copy. The source controls the schedule.
@@ -363,8 +365,8 @@ Start on the server that holds the original files. Each recipient chooses a loca
 
 ### Usability checks
 
-- **Overview and details.** Follow the line from Host to Recipients. “Here” identifies this server. Larger groups show two names and the remaining count. Open the card for the full roster, timing, actions and transfer details. All links or browser Back returns focus to the card.
-- **First use.** After pairing, start a link from Devices without searching for the next tab. Cancel and reopen the form. Verify the draft survives a status refresh and the direction preview follows the selected device.
+- **Overview and details.** Follow the line from Host to Recipients. “Here” identifies this server. Larger groups show two names and the remaining count. The card shows the start, next run or last finish when a time is available. Open the card for the full roster, timing, actions and transfer details. All links or browser Back returns focus to the card.
+- **First use.** After pairing, start a link from Devices without searching for the next tab. After pairing completes, verify that the code and expiry are gone. Cancel and reopen the new link form. Verify the draft survives a status refresh and the direction preview follows the selected device.
 - **Returning users.** On Links, compare two recipients with different results. Check that a successful copy stays visible while the other waits. Confirm that polling preserves expanded details, input focus and pending choices.
 - **Recovery.** Distinguish a service outage from a scheduled link at rest. Check an unanswered request, a rejected change and an expired invitation. Confirm that retrying an unconfirmed request reuses its identity.
 - **Removal.** Read the device-specific confirmation, cancel it and verify that focus returns to the initiating control. Removing a recipient stops future transfers and keeps existing copies.

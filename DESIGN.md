@@ -2,40 +2,42 @@
 name: Covalent server console
 description: A folder sync console with horizontal tabs and host-to-recipient diagrams.
 colors:
-  primary: "#075ae5"
-  primary-hover: "#0646bd"
-  canvas: "#f5f6f8"
+  primary: "#171b20"
+  primary-hover: "#343a40"
+  canvas: "#f2f4f6"
   surface: "#ffffff"
-  selected: "#dce0e6"
-  text: "#1b1f26"
-  muted: "#535c69"
-  border: "#dce0e6"
-  success: "#137448"
-  danger: "#bf000f"
+  selected: "#e5f2ff"
+  text: "#14181c"
+  muted: "#56616c"
+  border: "#e3e7eb"
+  success: "#076645"
+  danger: "#b02134"
 typography:
   display:
-    fontFamily: "ABC Diatype Rounded, ui-rounded, system-ui, sans-serif"
-    fontSize: "2.5rem"
-    fontWeight: 400
-    lineHeight: 1.15
-    letterSpacing: "-0.025em"
+    fontFamily: "Truffle, ABC Diatype Rounded, ui-rounded, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 650
+    lineHeight: 1.2
+    letterSpacing: "-0.03em"
   headline:
-    fontFamily: "ABC Diatype Rounded, ui-rounded, system-ui, sans-serif"
-    fontSize: "1.9rem"
-    fontWeight: 400
-    letterSpacing: "-0.025em"
+    fontFamily: "Truffle, ABC Diatype Rounded, ui-rounded, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 650
+    letterSpacing: "-0.022em"
   body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-    fontSize: "16px"
-    lineHeight: 1.6
+    fontFamily: "ABC Diatype Rounded, ui-rounded, system-ui, sans-serif"
+    fontSize: "1rem"
+    lineHeight: 1.5
 rounded:
-  control: "8px"
-  card: "20px"
+  control: "100px"
+  field: "14px"
+  row: "18px"
+  card: "30px"
 spacing:
-  control: "6px"
+  control: "8px"
   section: "24px"
-  card: "24px"
-  workspace: "48px"
+  card: "28px"
+  workspace: "32px"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -48,36 +50,37 @@ components:
   share-card:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.card}"
-    padding: "24px"
+    padding: "28px"
 ---
 
-# Covalent server console
+# Covalent console UI kit
 
-## Overview
+From the repository root, run `node packaging/web/kit/render.mjs > /tmp/covalent-ui-kit.html` and open the resulting file in a browser. The kit runs offline with sample data. It reads the console stylesheet, icon, navigation, link template and schedule choices at build time. The live server does not serve the kit or load its demonstration code.
 
-Keep the device sending files and each recipient visible together. Use the interlocking rings on a cobalt gradient tile for the console, browser tab and Unraid. Use the folder glyph for individual links.
+Switch themes, try the tab keys, change the link state and expand **View HTML** under an example. The [operator journey](docs/product/ui-tour.md#dockerunraid-web-console) covers the corresponding live flows.
 
-## Colors and typography
+## Foundations
 
-Use the light and dark tokens in packaging/web/app.css. Blue identifies the host and primary controls. Status text accompanies each status color. Use the rounded system fallback when ABC Diatype Rounded is unavailable and monospace for diagram labels.
+Use the tokens at the top of [app.css](packaging/web/app.css). Add any new semantic color to both palettes and test the foreground and background pair in `accessibility-contract.test.mjs`. System appearance controls the console. The kit can also preview each theme explicitly.
 
-## Layout
+- Use local rounded fonts with a system fallback. Keep code, addresses and pairing groups in monospace.
+- Keep the page flat. Use an opaque surface for reading, a pale inset for grouped rows and translucent material for controls over content. Maintain legibility with blur disabled.
+- Use the Icon Composer artwork for the browser, console and Unraid. Reserve the blue folder for individual links.
+- Use 8 px between related controls, 12 px between a label and group, 16 px between fields and 24 px between sections. The desktop workspace is at most 944 px wide. At 700 px and below use 16 px gutters, 20 px insets and 26 px card corners.
+- Pair a single primary action with neutral alternatives. Minimum target height is 44 px, or 48 px with a coarse pointer. Keep equal widths for adjacent actions. Allow long labels to wrap.
 
-Keep Links, Devices and Settings in a horizontal tab list. Move it below the brand and connection state on narrow screens. Center the workspace at up to 1080px. A single link uses a wide diagram on desktop. Multiple links use a responsive grid. The detail page contains the transfer controls.
+## Component rules
 
-## Interaction
+| Component | Use |
+| --- | --- |
+| Top tabs | Keep Links, Devices and Settings in one tab list. The selected tab uses a solid fill. Focus changes the fill again. Leave the tab edges free of lines and shadows. |
+| Link card | Use one button per folder. Name the host, recipients, cadence and most recent state. Keep the local device visible when condensing the roster. Show a time only when the server provides one. |
+| Detail | Group the host and schedule above recipient rows. Offer actions only for devices the current server can control. Keep transfer history and configuration in disclosures. |
+| Forms | Label each field. Put the preview above the send action. Preserve typed values and focus during polling. Keep deletion choices explicit. |
+| Pairing | Show the code and expiry during comparison. Clear them when the pairing completes or fails. Dismissal remains a user action. |
+| Feedback | Pair state colors with text. Offer a recovery step for an error. Keep the destructive action separate from the safe cancel button. |
+| Motion | Use the same easing for brief responses. Transition a card into detail only when motion is allowed. Preserve keyboard focus and back navigation. |
 
-Keep 44px minimum button heights and 48px touch targets. Use a raised tonal fill for the selected tab and an inverted fill for keyboard focus. Honor reduced motion for transitions.
+## Maintaining the kit
 
-## Components
-
-Top tabs and the shadcn Card are generated static HTML. Lucide icons use a consistent 1.75 stroke. Native disclosures reveal recipient setup, transfer details, and advanced settings. Every member sees the source and complete recipient list. Other recipients are informational rows on a receiver; its controls apply only to its own copy. Routine status polling retains typed input and focus. Settings affect all recipients; removing a recipient keeps existing files.
-
-## Do's and Don'ts
-
-- Keep one card per share and list its recipients together.
-- Put a clear Add recipient action beside routine share actions.
-- Keep the Covalent logo visible above mobile tabs.
-- Preserve code comparison, explicit deletion choices, and useful error recovery.
-- Do not reintroduce metric cards or repeat routine status explanations.
-- Do not add decorative motion or a runtime framework.
+Edit the shared stylesheet and production markup first. Update the scenarios in [catalog.html](packaging/web/kit/catalog.html) if a component changes. Regenerate the kit and run `node --test packaging/web/tests/*.test.mjs`. Generated tab and settings markup uses the [existing renderer](packaging/web/shadcn/README.md). No client-side framework or network dependency is required.

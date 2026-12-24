@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Covalent UI kit</title>
+<style id="console">{{styles}}</style>
+<style>
+  .kit-bar,.kit-heading,.kit-row { display:flex; align-items:center; justify-content:space-between; gap:var(--stack); flex-wrap:wrap; }
+  .kit-bar { position:sticky; top:0; z-index:5; padding:var(--stack); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); margin-inline:calc(-1 * var(--stack)); border-radius:0 0 var(--radius) var(--radius); background:color-mix(in srgb,var(--canvas) 72%,transparent); }
+  .kit-bar select,.kit-heading select { width:auto; border:0; background:var(--well); font-size:var(--type-label); }
+  .kit-bar label,.kit-heading label { display:flex; align-items:center; }
+  .kit-bar a { color:var(--ink); font-size:var(--type-label); font-weight:550; text-decoration:none; }
+  .kit-bar a:hover { text-decoration:underline; }
+  .kit-bar strong { font-size:1.2rem; }
+  .kit-row { justify-content:flex-start; }
+  .kit-intro { padding-block:40px 0; }
+  .kit-intro h1 { font-size:var(--type-page); letter-spacing:-.03em; }
+  .kit-intro p { margin:var(--gap) 0 0; font-size:var(--type-body); max-width:60ch; }
+  .kit-section { margin-block:48px; scroll-margin-top:88px; }
+  .kit-heading { margin-bottom:var(--stack); }
+  .kit-heading h2 { font-size:var(--type-title); margin:0; }
+  .kit-stack { display:grid; gap:var(--stack); grid-template-columns:minmax(0,1fr); }
+  .kit-stack > :is(p,section,details,div) { margin:0; }
+  .kit-tokens { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:var(--stack); }
+  .kit-tokens code,.kit-sample code { display:block; font-size:var(--type-caption); color:var(--muted); overflow-wrap:anywhere; }
+  .kit-tokens figure { margin:0; }
+  .kit-tokens i { display:block; height:64px; border-radius:var(--radius-field); margin-bottom:8px; }
+  .kit-tokens b { display:block; font-size:var(--type-note); font-weight:550; }
+  .kit-sample { display:grid; gap:4px; overflow-wrap:anywhere; }
+  .kit-sample span { line-height:1.25; }
+  .kit-line { display:grid; grid-template-columns:1fr 100px; align-items:center; gap:16px; }
+  .kit-section pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .kit-source { margin-top:var(--gap); color:var(--muted); font-size:var(--type-note); }
+  .kit-source summary { cursor:pointer; padding:12px 0; }
+  .kit-section [role=tabpanel] { padding-bottom:0; }
+  .kit-section .folder-removal-confirmation { padding-top:0; }
+  .kit-section .button-row { align-items:center; }
+  #components [data-folder-offer-form] { padding:0; }
+  #components .button-row button { min-width:0; }
+  #components .icon-action { background:var(--well); }
+  #controls { align-items:start; }
+  #patterns :is(.recipient-list,.share-heading) { margin-bottom:var(--stack); }
+  .kit-section h3 { margin:0; }
+  .kit-section .toast,.kit-section .connection-banner { margin:0; }
+  .kit-section h4 { margin:var(--gap) 0; }
+  @media (max-width:700px) {
+    .kit-bar { position:static; gap:var(--row-gap); }
+    .kit-bar nav { order:3; width:100%; justify-content:space-between; }
+    .kit-intro { padding-block:24px 0; }
+    .kit-section { margin-block:32px; scroll-margin-top:12px; }
+    .kit-row,.kit-heading { gap:var(--row-gap); }
+    .kit-bar label span { position:absolute; clip-path:inset(100%); }
+    .kit-bar select { padding-inline:10px; }
+    .kit-section [role=tablist] { margin-inline:-12px; }
+    .kit-section button[role=tab] { font-size:var(--type-note); }
+    .kit-section button[role=tab] svg { display:none; }
+    .kit-section .card { min-width:0; }
+  }
+  @media (prefers-reduced-transparency:reduce) { .kit-bar { background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none; } }
+</style>
+</head>
+<body>
+<div class="console-workspace">
+<main>
+  <div class="kit-bar">
+    <div class="brand">{{icon}}<strong>Covalent</strong></div>
+    <nav class="kit-row" aria-label="UI kit"><a href="#patterns">Patterns</a><a href="#components">Controls</a><a href="#feedback">Feedback</a><a href="#foundations">Foundations</a></nav>
+    <label><span>Theme</span><select id="theme"><option>System</option><option>Light</option><option>Dark</option></select></label>
+  </div>
+  <div class="kit-intro">
+    <h1>Console UI kit</h1>
+    <p class="muted">Try the controls, change the sync state, or inspect the HTML. These examples use sample data and work offline.</p>
+  </div>
+  <section class="kit-section" id="patterns">
+    <div class="kit-heading">
+      <h2>Link overview</h2>
+      <label>State <select id="state"><option>Last sync complete</option><option>Syncing</option><option>Paused</option><option>Needs attention</option><option>Accept invitation</option></select></label>
+    </div>
+    <div class="sample">
+      {{back}}
+      <ul class="device-list folder-list" aria-label="Example links"><li></li></ul>
+    </div>
+    <p class="muted">Select the card to inspect the recipients. Keep the host on the left and identify the current server with “Here”.</p>
+  </section>
+  <section class="kit-section" id="components">
+    <div class="kit-heading"><h2>Navigation and controls</h2></div>
+    <div class="card kit-stack">
+      <div class="sample">
+        {{tabs}}
+        <section id="folders-panel" role="tabpanel" data-panel="folders" aria-labelledby="folders-tab" tabindex="0"><p>Links shows the direction, schedule and latest result for each folder.</p></section>
+        <section id="pair-panel" role="tabpanel" data-panel="pair" aria-labelledby="pair-tab" tabindex="0" hidden><p>Devices pairs a peer and manages saved addresses.</p></section>
+        <section id="settings-panel" role="tabpanel" data-panel="settings" aria-labelledby="settings-tab" tabindex="0" hidden><p>Settings contains server help, import, export and advanced tools.</p></section>
+      </div>
+      <div class="sample">
+        <div class="button-row">
+          <button type="button" data-open-create>New link</button>
+          <button type="button" class="secondary">Pair device</button>
+          <button type="button" class="quiet">Cancel</button>
+          <button type="button" disabled>Unavailable</button>
+          {{refresh}}
+        </div>
+      </div>
+      <div class="sample">
+        <div class="folder-removal-confirmation" role="group" aria-label="Confirm removal">
+          <p>Remove Atlas from Music? The files already copied to Atlas will stay there.</p>
+          <button class="quiet" type="button">Keep recipient</button>
+          <button class="quiet" type="button">Remove recipient</button>
+        </div>
+      </div>
+      <p id="action" class="muted" role="status">Try a button to preview feedback.</p>
+    </div>
+    <div class="kit-heading" style="margin-top:32px"><h2>Forms and disclosures</h2></div>
+    <div class="card kit-stack">
+      <div class="sample">
+        <form data-folder-offer-form>
+          <div class="two-column" id="controls">
+            <label>Link name<input name="label" autocomplete="off" placeholder="Music" required></label>
+            <label>Recipient<select name="recipient"><option>Atlas</option><option>Waypoint</option></select></label>
+          </div>
+          {{choices}}
+          <details class="advanced"><summary>More options</summary>
+            <label><input type="checkbox"> Wi-Fi only on Android devices</label>
+            <label>Settings JSON<textarea rows="3" placeholder="Paste settings"></textarea></label>
+          </details>
+          <div class="button-row"><button type="submit">Preview link</button><button type="reset" class="secondary">Reset</button></div>
+          <p class="notice" role="status">Enter a name and choose a schedule.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+  <section class="kit-section" id="pairing">
+    <div class="kit-heading"><h2>Device pairing</h2><button type="button" class="secondary" id="restart">Reset example</button></div>
+    <div class="sample">{{pairing}}</div>
+    <p class="muted">This code is fictional. Once pairing finishes, hide the code and expiry together.</p>
+  </section>
+  <section class="kit-section" id="feedback">
+    <div class="kit-heading"><h2>Feedback and recovery</h2></div>
+    <div class="kit-stack sample">
+      <div class="toast" role="status">Link settings saved.</div>
+      <div class="toast error" role="alert">The folder could not be opened. Check its path and permissions.</div>
+      <div class="connection-banner"><div><strong>Can’t reach this server</strong><p>Check the connection to Atlas.</p></div><button type="button" class="secondary">Try again</button></div>
+      <div class="update-notice"><div><strong>New version available</strong><p>Update the container when this transfer finishes.</p></div><button type="button" class="quiet">Dismiss</button></div>
+      <p class="muted" data-folders-empty>No links yet. Choose New link to copy a folder to a paired device.</p>
+    </div>
+  </section>
+  <section class="kit-section" id="foundations">
+    <div class="kit-heading"><h2>Color</h2></div>
+    <div class="card kit-stack"><div class="kit-tokens"></div><p class="muted">The selected tab and primary action use the same high-contrast fill. Blue identifies the host, links and keyboard focus on tabs. Pair every status color with text.</p></div>
+    <div class="kit-heading" style="margin-top:32px"><h2>Type and spacing</h2></div>
+    <div class="two-column">
+      <div class="card kit-stack" id="type"></div>
+      <div class="card kit-stack" id="dimensions"></div>
+    </div>
+    <div class="kit-heading" style="margin-top:32px"><h2>Layout and motion</h2></div>
+    <div class="card kit-stack">
+      <p>Use one full-width link or a grid of cards at least 396 px wide when space allows. Keep the heading and actions aligned to the same edge. On phones, put the actions below the heading.</p>
+      <p>Use frosted material where content can pass under a control. Keep reading surfaces opaque and use pale inset rows to group related devices.</p>
+      <p>Use a 140 ms response for controls, 180 ms for disclosures and 280 ms for the card transition. Respect reduced motion. Keyboard users can move between the three tabs with arrow keys, Home and End.</p>
+    </div>
+  </section>
+</main>
+</div>
+{{widget}}
+<script>{{navigation}}</script>
+<script>
+const get = selector => document.querySelector(selector);
+CovalentTabFlow.install(document);
+const item = get(".folder-list li");
+const card = get("#link-widget").content.firstElementChild.cloneNode(true);
+item.append(card);
+card.querySelector(".widget-name").textContent = "Music";
+card.querySelector(".widget-cadence").textContent = "Every hour";
+const back = get("[data-back-links]");
+const details = document.createElement("div");
+details.innerHTML = '<div class="share-heading"><h2>Music</h2><p class="muted">Every hour</p><p class="run-time"></p><p class="detail-host"><span class="tree-role">Host</span><strong>Atmos · Here</strong></p></div><h3 class="recipient-heading">Recipients</h3><ul class="recipient-list"></ul><details class="link-run"><summary>Transfer details</summary><p></p></details>';
+details.firstChild.append(card.querySelector(".folder-icon").cloneNode(true));
+item.append(details);
+function changeState() {
+  const state = get("#state").value;
+  const good = state === "Last sync complete";
+  const issue = state === "Needs attention";
+  const invite = state === "Accept invitation";
+  card.dataset.state = state;
+  get(".widget-state").textContent = state;
+  get(".tree-host").innerHTML = invite ? "Atmos" : "Atmos<small>Here</small>";
+  get(".tree-branches").innerHTML = invite ? "<span>Atlas<small>Here</small></span>" : "<span>Atlas</span><span>Waypoint</span>";
+  get(".detail-host strong").textContent = invite ? "Atmos" : "Atmos · Here";
+  get(".widget-time").textContent = get(".run-time").textContent = good ? "Next run at 10:00 AM" : state === "Syncing" ? "Started at 9:00 AM" : "";
+  get(".link-run p").textContent = issue ? "Check the connection to each device." : state;
+  get(".recipient-list").replaceChildren(...(invite ? ["Atlas"] : ["Atlas","Waypoint"]).map(name => {
+    const row = document.createElement("li");
+    row.innerHTML = '<div class="recipient-identity"><strong></strong><span class="folder-state"></span></div>';
+    row.querySelector("strong").textContent = name;
+    row.dataset.local = String(invite);
+    row.querySelector("span").dataset.kind = good ? "ready" : issue ? "attention" : "info";
+    row.querySelector("span").textContent = state;
+    return row;
+  }));
+}
+get("#state").onchange = changeState;
+changeState();
+function openDetail(open) {
+  item.classList.toggle("is-detail",open);
+  back.hidden = !open;
+  (open ? back : card).focus({preventScroll:true});
+}
+card.onclick = () => openDetail(true);
+back.onclick = () => openDetail(false);
+
+const pairing = get("[data-network-card]");
+function pairingExample(complete) {
+  pairing.hidden = false;
+  get("[data-network-peer]").textContent = "Studio";
+  get("[data-network-direction]").textContent = "Incoming pairing request";
+  get("[data-network-comparison]").hidden = complete;
+  get("[data-network-code]").textContent = complete ? "" : "1234-5678-9012-3456";
+  get("[data-network-expires]").textContent = complete ? "" : "Expires in 4 minutes";
+  get("[data-network-state]").textContent = complete ? "Device paired. You can now add it to a link." : "";
+  get("[data-network-confirm]").hidden = get("[data-network-confirm]").disabled = complete;
+  get("[data-network-cancel]").textContent = complete ? "Dismiss" : "Cancel pairing";
+}
+pairingExample(false);
+get("#restart").onclick = () => pairingExample(false);
+get("[data-network-confirm]").onclick = () => {
+  pairingExample(true);
+  get("[data-network-cancel]").focus();
+};
+get("[data-network-cancel]").onclick = () => {
+  pairing.hidden = true;
+  get("#restart").focus();
+};
+const form = get("form");
+const interval = get("[data-folder-schedule-interval]");
+function updateForm() {
+  interval.hidden = form.elements.intervalMinutes.disabled = form.elements.cadenceMode.value !== "scheduled";
+}
+form.onchange = updateForm;
+form.onreset = () => {
+  form.querySelector(".notice").textContent = "Enter a name and choose a schedule.";
+  requestAnimationFrame(updateForm);
+};
+form.onsubmit = event => {
+  event.preventDefault();
+  const fields = new FormData(form);
+  form.querySelector(".notice").textContent = "Copy " + fields.get("label") + " from Atmos to " + fields.get("recipient") + ".";
+};
+get("#components").addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button || button.closest("form,[role=tablist]")) return;
+  const feedback = get("#action");
+  feedback.className = "toast";
+  feedback.textContent = (button.textContent || button.title) + " selected. No server changes.";
+  if (button.hasAttribute("data-refresh")) {
+    button.setAttribute("aria-busy","true");
+    setTimeout(() => button.removeAttribute("aria-busy"),800);
+  }
+});
+get(".connection-banner button").onclick = () => {
+  get(".connection-banner strong").textContent = "Checking connection…";
+  setTimeout(() => get(".connection-banner strong").textContent = "Can’t reach this server",800);
+};
+get(".update-notice button").onclick = () => {
+  get(".update-notice").hidden = true;
+  setTimeout(() => get(".update-notice").hidden = false,1500);
+};
+for (const sample of document.querySelectorAll(".sample")) {
+  const source = document.createElement("details");
+  source.className = "kit-source";
+  source.innerHTML = "<summary>View HTML</summary><pre tabindex='0'></pre>";
+  source.ontoggle = () => { if (source.open) source.querySelector("pre").textContent = sample.innerHTML.trim(); };
+  sample.after(source);
+}
+
+const root = document.documentElement;
+const theme = [...get("#console").sheet.cssRules].find(rule => rule.media?.mediaText.includes("prefers-color-scheme")).media;
+const original = theme.mediaText;
+const token = key => getComputedStyle(root).getPropertyValue("--"+key).trim();
+function paint() {
+  const colors = [...get("#console").sheet.cssRules[0].style].filter(name => name.startsWith("--") && token(name.slice(2)).startsWith("#"));
+  get(".kit-tokens").innerHTML = colors.map(key => '<figure><i style="background:var('+key+')"></i><figcaption><b>'+key+'</b><code>'+token(key.slice(2))+'</code></figcaption></figure>').join("");
+}
+get("#theme").onchange = event => {
+  const value = event.target.value;
+  theme.mediaText = value === "System" ? original : value === "Dark" ? "all" : "not all";
+  root.style.colorScheme = value === "System" ? "light dark" : value.toLowerCase();
+  paint();
+};
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
+paint();
+for (const [key,label] of Object.entries({page:"Your links",title:"Music",body:"Copy a folder to Atlas",label:"Pair device",note:"Every hour",caption:"Trusted access"})) {
+  get("#type").insertAdjacentHTML("beforeend", '<div class="kit-sample"><span style="font-size:var(--type-'+key+');font-weight:'+(["page","title"].includes(key)?650:450)+'">'+label+'</span><code>--type-'+key+' · '+token("type-"+key)+'</code></div>');
+}
+for (const name of ["gap","row-gap","stack","section","inset","gutter","target","radius-field","radius-block","radius","radius-control","action","workspace"]) {
+  get("#dimensions").insertAdjacentHTML("beforeend",'<div class="kit-line"><code>--'+name+'</code><code>'+token(name)+'</code></div>');
+}
+</script>
+</body>
+</html>

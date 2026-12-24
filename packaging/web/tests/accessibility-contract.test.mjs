@@ -184,7 +184,7 @@ test("text, status and control colours keep their contrast on every surface they
   // [foreground, background, minimum]. 4.5:1 for text, 3:1 for the outline of a
   // control and for the focus ring.
   const pairs = [
-    ["signal", "surface", 3], ["muted", "well", 4.5], ["ink", "canvas", 4.5], ["ink", "surface", 4.5], ["ink", "hover", 4.5],
+    ["wire", "surface", 3], ["signal", "surface", 3], ["muted", "well", 4.5], ["ink", "canvas", 4.5], ["ink", "surface", 4.5], ["ink", "hover", 4.5],
     ["ink", "control-tone", 4.5], ["ink", "info-surface", 4.5], ["ink", "warning-surface", 4.5],
     ["muted", "canvas", 4.5], ["muted", "surface", 4.5], ["muted", "control-tone", 4.5],
     ["accent-text", "canvas", 4.5], ["accent-text", "surface", 4.5], ["accent-text", "hover", 4.5],
@@ -217,7 +217,7 @@ test("keyboard focus is visible everywhere, including the tab panels", async () 
     readFile(new URL("app.css", root), "utf8"),
     readFile(new URL("index.html", root), "utf8"),
   ]);
-  assert.match(css, /button\[role="tab"\]:focus-visible \{ outline:none; background:var\(--ink\); color:var\(--canvas\);/);
+  assert.match(css, /button\[role="tab"\]:focus-visible \{ outline:none; background:var\(--accent-text\); color:var\(--surface\);/);
   const selected = /button\[role="tab"\]\[aria-selected="true"\] \{([^}]*)\}/.exec(css)[1];
   assert.doesNotMatch(selected, /border|outline|box-shadow|text-decoration/);
   const ring = /([^{}]*:focus-visible[^{}]*)\{\s*outline:3px solid var\(--accent\); outline-offset:3px;\s*\}/.exec(css);
